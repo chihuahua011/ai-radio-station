@@ -1,0 +1,278 @@
+<p align="center">
+  <h3 align="center">📻</h3>
+</p>
+
+<h3 align="center">AI Radio Station</h3>
+
+<p align="center">
+  Your own AI-powered radio station — live, personalised, and always on.
+</p>
+
+<p align="center">
+  <a href="#features"><strong>Features</strong></a> ·
+  <a href="#setup"><strong>Setup</strong></a> ·
+  <a href="#running"><strong>Usage</strong></a> ·
+  <a href="#configuration"><strong>Configuration</strong></a>
+</p>
+
+<br/>
+
+AI Radio Station turns your Spotify playlists into a real radio experience. An AI host introduces songs, delivers weather and news updates, and keeps the energy going between tracks — all spoken aloud by a natural-sounding voice. Fully configurable via a single YAML file.
+
+---
+
+## Features
+
+### 🎙️ AI Radio Host
+
+Define a host persona with a name, tone, and style. The AI generates contextual on-air commentary — song intros, time checks, energy bursts — that sounds like a real radio DJ, not a robot.
+
+### 🎵 Spotify Integration
+
+Plays music from your own Spotify playlists and shuffles between them. No separate audio setup required — it works with any active Spotify device or can register directly as a Spotify Connect device on your machine.
+
+### 🔊 Text-to-Speech via ElevenLabs
+
+All AI-generated commentary is synthesised with ElevenLabs, giving your host a consistent, lifelike voice. Choose any voice from the ElevenLabs library and swap models for different quality/latency tradeoffs.
+
+### 🌤️ Live Weather Updates
+
+The built-in weather tool fetches real-time conditions for any location using the Open-Meteo API (no key required). The host weaves current temperature, wind, and sky conditions into natural-sounding updates on a schedule you control.
+
+### 📰 Live News Briefings
+
+Configure any RSS feed (BBC, Tagesschau, or your own) and the host will summarise the latest headlines in a conversational way — no verbatim reading, just the vibe of a real news break.
+
+### 🎚️ Audio Ducking
+
+When the host speaks over music, the volume fades down automatically and fades back up when the segment ends — exactly like a real radio broadcast. Requires the librespot Spotify Connect device; falls back to pause/resume without it.
+
+### 📅 Flexible Segment Scheduling
+
+Control when and how often the host speaks with a simple trigger system:
+
+| Trigger | Description |
+|---|---|
+| `show_start` | Fires once when the station launches |
+| `show_end` | Fires once when the station stops |
+| `before_song` | Fires before a new track plays (with song name & artist) |
+| `after_song` | Fires after a track ends |
+| `interval_minutes` | Fires on a repeating timer (e.g. every 30 minutes) |
+
+### 🌍 Multi-language Support
+
+Set a language code and pair it with a multilingual ElevenLabs model to run your entire show in any language.
+
+### 🤖 Multi-provider AI
+
+Supports **Anthropic**, **OpenAI**, and **Google** (Gemini) out of the box. Switch providers with a single line in your config.
+
+### ⌨️ Interactive Controls
+
+Control playback from the terminal while the show runs:
+
+| Key | Action |
+|---|---|
+| `Space` | Pause / Resume |
+| `N` | Skip to next song |
+| `S` | Transition to next song or segment |
+| `H` | Show help |
+| `Ctrl+C` | Stop the show |
+
+---
+
+## Prerequisites
+
+- [Bun](https://bun.sh) runtime
+- A [Spotify](https://developer.spotify.com/dashboard) account with a registered app (free)
+- An [ElevenLabs](https://elevenlabs.io) API key
+- An API key for your chosen AI provider (Anthropic / OpenAI / Google)
+- _(Optional)_ [librespot](https://github.com/librespot-org/librespot) for audio ducking: `brew install librespot`
+
+---
+
+## Setup
+
+### 1. Clone and install dependencies
+
+```bash
+git clone https://github.com/BetaHuhn/ai-radio-station
+cd ai-radio-station
+bun install
+```
+
+### 2. Configure environment variables
+
+Create a `.env` file in the project root:
+
+```env
+# Spotify — from https://developer.spotify.com/dashboard
+SPOTIFY_CLIENT_ID=your_spotify_client_id
+
+# ElevenLabs — from https://elevenlabs.io/app/settings/api-keys
+ELEVENLABS_API_KEY=your_elevenlabs_api_key
+
+# AI provider — set the key for whichever provider you choose
+ANTHROPIC_API_KEY=your_anthropic_api_key
+# OPENAI_API_KEY=your_openai_api_key
+# GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key
+```
+
+> When registering your Spotify app, add `http://localhost:8888/callback` as a Redirect URI.
+
+### 3. Authenticate with Spotify
+
+```bash
+bun run auth
+```
+
+This opens a browser for OAuth and saves tokens to `~/.ai-radio/spotify-tokens.json`.
+
+### 4. Configure your show
+
+Copy the example config and customise it:
+
+```bash
+cp show.example.yaml show.yaml
+```
+
+Edit `show.yaml` to set your host name, tone, playlists, AI provider, ElevenLabs voice, and segments. See [Configuration](#configuration) below.
+
+---
+
+## Running
+
+```bash
+# Start the show
+bun start
+
+# Start with a custom config file
+bun start --config my-show.yaml
+
+# List available Spotify Connect devices
+bun start --list-devices
+
+# Target a specific device
+bun start --device "Living Room Speaker"
+```
+
+---
+
+## Configuration
+
+All show settings live in `show.yaml`. Here's a quick overview of the main sections:
+
+```yaml
+show:
+  name: "Morning Drive"         # Show name used in prompts
+  host: "Alex"                  # Host name used in prompts
+  tone: "upbeat, energetic"     # Tone used in prompts
+  style: "morning drive radio"  # Style used in prompts
+  language: "en"                # BCP 47 language code
+  location: "New York, US"      # Location for weather tool
+  news_feed: "https://..."      # RSS feed URL for news tool
+  connect_device_name: "AI Radio Station"  # librespot device name
+  segment_audio: "duck"         # "duck" or "pause"
+  duck_volume: 15               # Volume % while host is speaking
+
+ai:
+  provider: "anthropic"         # anthropic | openai | google
+  model: "claude-sonnet-4-6"
+
+elevenlabs:
+  voice_id: "..."               # From elevenlabs.io/app/voice-library
+  model_id: "eleven_turbo_v2_5"
+
+spotify:
+  playlists:
+    - id: "..."
+      name: "My Playlist"
+
+segments:
+  - id: "intro"
+    trigger: "show_start"
+    prompt: >
+      Kick off {{show.name}} with a short energetic intro...
+```
+
+### Segment Triggers
+
+| Trigger | Description |
+|---|---|
+| `show_start` | Fires once at the start of the show |
+| `show_end` | Fires once at the end of the show |
+| `before_song` | Fires before a new song starts (has access to `{{track.name}}` and `{{track.artist}}`) |
+| `after_song` | Fires after a song ends (has access to `{{track.name}}` and `{{track.artist}}`) |
+| `interval_minutes` | Fires at regular time intervals (e.g. every 30 minutes, has access to `{{time}}`) |
+
+### Segment Intervals
+
+For `before_song` and `after_song` triggers, you can specify an `interval` to control how often the segment fires. For example, `interval: 4` means the segment will fire every 4 songs.
+
+For `interval_minutes`, specify the number of minutes between firings with `interval_minutes: 30` to fire every 30 minutes.
+
+### Segment Tools
+
+Segments can optionally use tools to fetch live data. Just add a `tools` list to the segment config:
+
+```yaml
+- id: "update"
+  trigger: "interval_minutes"
+  interval_minutes: 30
+  tools:
+    - name: weather
+      location: "Los Angeles, US"
+    - name: news
+      url: "https://feeds.bbci.co.uk/news/world/rss.xml"
+      count: 3
+  prompt: >
+    Give a quick weather update for {{weather.location}} — right now it's {{weather.temperature}}°C and {{weather.description}}.
+    Also, summarise the latest news: {{news.headlines}}.
+```
+
+Built-in tools include:
+- `weather`: Fetches current weather conditions for the show's configured location using the Open-Meteo API.
+- `news`: Fetches the latest headlines from the show's configured RSS feed.
+
+### Custom Tools
+
+You can also built and integrate your own custom tools by specifying a TS file to run which exports a default function that returns data to be used in prompts. See `tools/weather.ts` for an example.
+
+To use a custom tool, add it to the `tools` list for a segment and specify the path to the tool file:
+
+```yaml
+- id: "custom_update"
+  trigger: "interval_minutes"
+  interval_minutes: 30
+  tools:
+    - path: ./my-tool.ts
+  prompt: >
+      Here's a custom update: {{custom_data.value}}
+```
+
+### Segment Prompt Variables
+
+Prompts support template variables that are resolved at runtime:
+
+| Variable | Available in |
+|---|---|
+| `{{show.name}}`, `{{host}}`, `{{tone}}` | All triggers |
+| `{{track.name}}`, `{{track.artist}}` | `before_song`, `after_song` |
+| `{{time}}` | `interval_minutes` |
+| `{{weather.*}}` | Segments with `tools: [weather]` |
+| `{{news.source}}`, `{{news.headlines}}` | Segments with `tools: [news]` |
+
+---
+
+## CLI Reference
+
+```
+bun start [options]
+
+Options:
+  --config <path>     Path to show YAML config (default: show.yaml)
+  --auth              Authenticate with Spotify
+  --list-devices      List available Spotify Connect devices
+  --device <name>     Target a specific Spotify Connect device
+  --help, -h          Show help
+```
