@@ -8,12 +8,18 @@ export type SegmentTrigger =
   | 'after_song'
   | 'interval_minutes'
 
+export type ToolEntry =
+  | string
+  | { name: string; [key: string]: unknown }
+  | { path: string; [key: string]: unknown }
+
 export interface SegmentConfig {
   id: string
   trigger: SegmentTrigger
   prompt: string
   interval?: number
   interval_minutes?: number
+  tools?: ToolEntry[]
 }
 
 export interface ShowConfig {
@@ -23,6 +29,7 @@ export interface ShowConfig {
     tone: string
     style: string
     language?: string
+    location?: string
     system_prompt?: string
     connect_device_name?: string
     segment_audio?: 'duck' | 'pause'
@@ -164,7 +171,7 @@ const ALIASES: Record<string, string> = {
   host: 'show.host',
 }
 
-export function renderTemplate(template: string, context: SegmentContext): string {
+export function renderTemplate(template: string, context: SegmentContext, extras?: Record<string, string | number>): string {
   const flat: Record<string, string> = {
     'show.name': context.show.name,
     'show.host': context.show.host,
@@ -177,6 +184,7 @@ export function renderTemplate(template: string, context: SegmentContext): strin
     'next.name': context.nextTrack?.name ?? 'an upcoming track',
     'next.artist': context.nextTrack?.artist ?? '',
     time: context.timeOfDay,
+    ...(extras ? Object.fromEntries(Object.entries(extras).map(([k, v]) => [k, String(v)])) : {}),
   }
 
   return template.replace(VARIABLE_REGEX, (_, key: string) => {

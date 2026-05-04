@@ -4,6 +4,9 @@ show:
   tone: "upbeat, energetic, witty"
   style: "morning drive radio"
 
+  # Location used by built-in tools (e.g. weather). Any city name or "City, Country" format.
+  location: "New York, US"
+
   # Register as a local Spotify Connect device via librespot (brew install librespot).
   # When set, no external Spotify app is needed — audio plays directly on this machine.
   connect_device_name: "AI Radio Station"
@@ -13,7 +16,7 @@ show:
   #   pause — pause Spotify, play TTS, resume (works without librespot)
   segment_audio: "duck"
   duck_volume: 15   # 0-100
-  
+
   # Optional: override the default system prompt
   # system_prompt: "You are Alex, a chill radio host who loves indie music..."
 
@@ -61,6 +64,26 @@ segments:
       Do a quick time check and energy boost for listeners. It's {{time}}.
       Keep it short and punchy — just a few sentences to keep the energy going.
       Keep it under 5 seconds.
+
+  # Weather update using the built-in weather tool.
+  # Tools run before the prompt is rendered and inject template variables.
+  # Built-in tools: weather
+  # Custom tools: provide a path to a .ts file exporting a default async function
+  - id: "weather_update"
+    trigger: "interval_minutes"
+    interval_minutes: 60
+    tools:
+      - weather   # built-in: fetches current conditions for show.location
+      # Or with a custom location override:
+      # - name: weather
+      #   location: "Los Angeles, US"
+      # Or a custom tool file:
+      # - path: ./my-tool.ts
+    prompt: >
+      Give listeners a quick weather update for {{weather.location}}.
+      Right now it's {{weather.temperature}}°C ({{weather.temperature_f}}°F) and {{weather.description}}.
+      Feels like {{weather.feels_like}}°C with {{weather.humidity}}% humidity and winds at {{weather.wind_speed}} km/h.
+      Keep it casual and under 10 seconds, like a real radio host would mention it.
 
   - id: "fun_fact"
     trigger: "after_song"

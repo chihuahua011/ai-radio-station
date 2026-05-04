@@ -6,6 +6,7 @@ import { ElevenLabsClient } from './clients/elevenlabs.js'
 import { AIClient } from './clients/ai.js'
 import { LibrespotDevice } from './connect/librespot.js'
 import { playAudio } from './audio.js'
+import { runTools } from './tools/index.js'
 
 const FADE_DURATION_MS = 1500
 const DUCK_VOLUME_DEFAULT = 15
@@ -346,7 +347,8 @@ export class RadioStation {
     await Promise.allSettled(toPreGen.map(async segment => {
       try {
         const context = this.buildPreGenContext(segment.trigger)
-        const prompt = renderTemplate(segment.prompt, context)
+        const toolData = await runTools(segment.tools, this.config.show)
+        const prompt = renderTemplate(segment.prompt, context, toolData)
         const text = await this.ai.generateSegmentText(prompt, this.config, context)
         if (!text) return
 
@@ -407,7 +409,8 @@ export class RadioStation {
     } else {
       console.log(chalk.magenta(`\n[${segment.id}] Generating segment...`))
       const context = this.buildContext()
-      const prompt = renderTemplate(segment.prompt, context)
+      const toolData = await runTools(segment.tools, this.config.show)
+      const prompt = renderTemplate(segment.prompt, context, toolData)
 
       const generated = await this.ai.generateSegmentText(prompt, this.config, context)
       if (!generated) return
