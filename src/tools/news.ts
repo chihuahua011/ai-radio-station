@@ -51,6 +51,18 @@ const newsTool: ToolFn = async (ctx) => {
     return {} as ToolResult
   }
 
+  let parsedUrl: URL
+  try {
+    parsedUrl = new URL(url)
+  } catch {
+    console.warn(`[news tool] Invalid feed URL: "${url}"`)
+    return {} as ToolResult
+  }
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    console.warn(`[news tool] Feed URL rejected: must use http or https (got "${parsedUrl.protocol.slice(0, -1)}")`)
+    return {} as ToolResult
+  }
+
   const count = typeof ctx.config.count === 'number' ? ctx.config.count : DEFAULT_COUNT
 
   const res = await fetch(url, {

@@ -34,7 +34,7 @@ function generatePKCE(): { verifier: string; challenge: string } {
 
 async function saveTokens(tokens: StoredTokens): Promise<void> {
   await mkdir(TOKENS_DIR, { recursive: true })
-  await writeFile(TOKENS_PATH, JSON.stringify(tokens, null, 2), 'utf-8')
+  await writeFile(TOKENS_PATH, JSON.stringify(tokens, null, 2), { encoding: 'utf-8', mode: 0o600 })
 }
 
 async function loadTokens(): Promise<StoredTokens> {
@@ -120,6 +120,7 @@ async function refreshTokens(refreshToken: string, clientId: string): Promise<St
 
 export async function runOAuthFlow(clientId: string): Promise<void> {
   const { verifier, challenge } = generatePKCE()
+  const state = randomBytes(16).toString('base64url')
 
   const authUrl = new URL('https://accounts.spotify.com/authorize')
   authUrl.searchParams.set('response_type', 'code')
@@ -128,6 +129,7 @@ export async function runOAuthFlow(clientId: string): Promise<void> {
   authUrl.searchParams.set('redirect_uri', REDIRECT_URI)
   authUrl.searchParams.set('code_challenge_method', 'S256')
   authUrl.searchParams.set('code_challenge', challenge)
+  authUrl.searchParams.set('state', state)
 
   let resolveCode!: (code: string) => void
   let rejectCode!: (err: Error) => void
@@ -146,9 +148,16 @@ export async function runOAuthFlow(clientId: string): Promise<void> {
         if (url.pathname === '/callback') {
           const code = url.searchParams.get('code')
           const error = url.searchParams.get('error')
+          const returnedState = url.searchParams.get('state')
           if (error) {
             rejectCode(new Error(`Spotify auth denied: ${error}`))
             return new Response('<h1>Auth failed</h1><p>You can close this tab.</p>', {
+              headers: { 'Content-Type': 'text/html' },
+            })
+          }
+          if (returnedState !== state) {
+            rejectCode(new Error('OAuth state mismatch — possible CSRF attack'))
+            return new Response('<h1>Auth failed</h1><p>State mismatch. You can close this tab.</p>', {
               headers: { 'Content-Type': 'text/html' },
             })
           }

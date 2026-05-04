@@ -202,6 +202,15 @@ export function loadConfig(configPath: string): ShowConfig {
       const srv = s as Record<string, unknown>
       if (!srv.name || typeof srv.name !== 'string') throw new Error('Config error: each mcp server must have a name string')
       if (!srv.url || typeof srv.url !== 'string') throw new Error('Config error: each mcp server must have a url string')
+      let parsedUrl: URL
+      try {
+        parsedUrl = new URL(srv.url)
+      } catch {
+        throw new Error(`Config error: mcp server "${srv.name}" has an invalid url "${srv.url}"`)
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        throw new Error(`Config error: mcp server "${srv.name}" url must use http or https, got "${parsedUrl.protocol.slice(0, -1)}" instead`)
+      }
       servers.push({ name: srv.name, url: srv.url })
     }
     mcp = { servers }
@@ -262,14 +271,6 @@ export function renderTemplate(template: string, context: SegmentContext, extras
 }
 
 export function getTimeOfDay(): string {
-  // const hour = new Date().getHours()
-  // if (hour < 6) return 'late night'
-  // if (hour < 12) return 'morning'
-  // if (hour < 17) return 'afternoon'
-  // if (hour < 21) return 'evening'
-  // return 'night'
-
-  // Just return the actual time in format "3:45 PM"
   return new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: 'numeric' })
 }
 

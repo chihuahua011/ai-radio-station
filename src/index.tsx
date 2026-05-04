@@ -78,12 +78,6 @@ ${chalk.bold('Environment variables:')}
 `)
 }
 
-function requireEnv(name: string): string {
-  const val = process.env[name]
-  if (!val) throw new Error(`Missing required environment variable: ${name}`)
-  return val
-}
-
 function getProviderEnvVar(provider: string): string {
   const map: Record<string, string> = {
     anthropic: 'ANTHROPIC_API_KEY',
