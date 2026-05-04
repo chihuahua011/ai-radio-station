@@ -2,6 +2,7 @@ import { resolve } from 'path'
 import chalk from 'chalk'
 import type { ShowConfig, ToolEntry } from '../config.js'
 import weatherTool from './weather.js'
+import newsTool from './news.js'
 
 export type { ToolEntry }
 
@@ -15,6 +16,7 @@ export interface ToolContext {
     style: string
     language?: string
     location?: string
+    news_feed?: string
   }
   /** Extra key/value config from the tool entry (e.g. `{ name: weather, location: "Paris" }`) */
   config: Record<string, unknown>
@@ -24,6 +26,7 @@ export type ToolFn = (ctx: ToolContext) => Promise<ToolResult>
 
 const BUILTIN_TOOLS: Record<string, ToolFn> = {
   weather: weatherTool,
+  news: newsTool,
 }
 
 interface ResolvedTool {
@@ -104,6 +107,7 @@ export async function runTools(
         style: showConfig.style,
         language: showConfig.language,
         location: showConfig.location,
+        news_feed: showConfig.news_feed,
       },
       config: resolved.config,
     }

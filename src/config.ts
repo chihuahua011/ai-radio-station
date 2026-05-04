@@ -30,6 +30,7 @@ export interface ShowConfig {
     style: string
     language?: string
     location?: string
+    news_feed?: string
     system_prompt?: string
     connect_device_name?: string
     segment_audio?: 'duck' | 'pause'

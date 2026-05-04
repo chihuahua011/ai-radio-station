@@ -34,7 +34,7 @@ export class RadioStation {
   private currentTrack: Track | null = null
   private nextTrack: Track | null = null
   private songCount = 0
-  private currentVolume = 100
+  private currentVolume = 80
 
   private segmentHistory: Array<{ id: string; text: string }> = []
   private preGeneratedSegments = new Map<string, PreGenEntry>()

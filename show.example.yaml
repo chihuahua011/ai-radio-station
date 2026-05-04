@@ -4,8 +4,12 @@ show:
   tone: "upbeat, energetic, witty"
   style: "morning drive radio"
 
-  # Location used by built-in tools (e.g. weather). Any city name or "City, Country" format.
+  # Location used by the built-in weather tool. Any city name or "City, Country" format.
   location: "New York, US"
+
+  # Default RSS feed URL for the built-in news tool.
+  # Can be overridden per-segment via: tools: [{ name: news, url: "https://..." }]
+  news_feed: "https://feeds.bbci.co.uk/news/rss.xml"
 
   # Register as a local Spotify Connect device via librespot (brew install librespot).
   # When set, no external Spotify app is needed — audio plays directly on this machine.
@@ -67,7 +71,7 @@ segments:
 
   # Weather update using the built-in weather tool.
   # Tools run before the prompt is rendered and inject template variables.
-  # Built-in tools: weather
+  # Built-in tools: weather, news
   # Custom tools: provide a path to a .ts file exporting a default async function
   - id: "weather_update"
     trigger: "interval_minutes"
@@ -84,6 +88,24 @@ segments:
       Right now it's {{weather.temperature}}°C ({{weather.temperature_f}}°F) and {{weather.description}}.
       Feels like {{weather.feels_like}}°C with {{weather.humidity}}% humidity and winds at {{weather.wind_speed}} km/h.
       Keep it casual and under 10 seconds, like a real radio host would mention it.
+
+  # News briefing using the built-in news tool.
+  # Fetches headlines from the RSS feed configured in show.news_feed.
+  - id: "news_briefing"
+    trigger: "interval_minutes"
+    interval_minutes: 30
+    tools:
+      - news   # built-in: fetches headlines from show.news_feed
+      # Or with a custom feed and headline count:
+      # - name: news
+      #   url: "https://feeds.bbci.co.uk/news/world/rss.xml"
+      #   count: 3
+    prompt: >
+      Give listeners a quick news briefing from {{news.source}}.
+      Here are the latest headlines:
+      {{news.headlines}}
+      Summarise the top stories in a natural, conversational way like a radio host would.
+      Keep it to 2-3 sentences and under 15 seconds. Don't read headlines verbatim.
 
   - id: "fun_fact"
     trigger: "after_song"
