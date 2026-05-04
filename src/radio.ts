@@ -666,15 +666,24 @@ export class RadioStation extends EventEmitter {
     } else {
       this.emit('segment:start', { id: segment.id })
       const context = this.buildContext()
+      // Apply per-segment host override to context so {{host}} resolves correctly
+      if (segment.host) {
+        context.show = { ...context.show, host: segment.host }
+      }
       const toolData = await runTools(segment.tools, this.config.show, this.mcpManager)
       const prompt = renderTemplate(segment.prompt, context, toolData)
 
-      const generated = await this.ai.generateSegmentText(prompt, this.config, context)
+      // Build a merged config for AI if this segment overrides the host/narrator
+      const segmentConfig = segment.host
+        ? { ...this.config, show: { ...this.config.show, host: segment.host } }
+        : this.config
+
+      const generated = await this.ai.generateSegmentText(prompt, segmentConfig, context)
       if (!generated) return
       text = generated
 
       this.emit('segment:done', { id: segment.id, text, preGenerated: false })
-      audioPath = await this.synthesize(text)
+      audioPath = await this.synthesize(text, segment.voice_id)
       if (!audioPath) return
     }
 
@@ -691,10 +700,10 @@ export class RadioStation extends EventEmitter {
     }
   }
 
-  private async synthesize(text: string): Promise<string | null> {
+  private async synthesize(text: string, voiceId?: string): Promise<string | null> {
     return this.elevenlabs.synthesize(
       text,
-      this.config.elevenlabs.voice_id,
+      voiceId ?? this.config.elevenlabs.voice_id,
       this.config.elevenlabs.model_id,
       this.config.show.language
     )

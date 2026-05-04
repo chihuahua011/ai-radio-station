@@ -138,6 +138,9 @@ segments:
   - id: "news_briefing"
     trigger: "interval_minutes"
     interval_minutes: 30
+    # Optional: override the global voice and narrator name for this segment.
+    # voice_id: "NMilCCbfoygNnI2VZ7ME"  # A different ElevenLabs voice for news
+    # host: "Max"                         # Narrator name used in AI prompt & {{host}} template
     tools:
       - news   # built-in: fetches headlines from show.news_feed
       # Or with a custom feed and headline count:

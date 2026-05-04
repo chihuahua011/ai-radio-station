@@ -35,6 +35,8 @@ export interface SegmentConfig {
   interval?: number
   interval_minutes?: number
   tools?: ToolEntry[]
+  voice_id?: string
+  host?: string
 }
 
 export interface ShowConfig {
