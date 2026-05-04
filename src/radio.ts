@@ -93,6 +93,10 @@ export class RadioStation {
       this.targetDeviceId = await this.spotify.ensureActiveDevice()
     }
 
+    // Peek at the first track so show_start segments can reference {{track.name}} etc.
+    this.currentTrack = this.trackQueue[0] ?? null
+    this.nextTrack = this.trackQueue[1] ?? null
+
     await this.handleTrigger('show_start')
     await this.startNextSong()
 
@@ -261,11 +265,20 @@ export class RadioStation {
     }
 
     this.songCount++
-    this.lastKnownIsPlaying = true
 
-    // Wait briefly for Spotify to register, then sync the timer
-    await new Promise(r => setTimeout(r, 1500))
-    const state = await this.spotify.getPlaybackState()
+    // Wait for Spotify to confirm playback started (up to ~5 s in 1.25 s steps).
+    // This keeps isPlayingSegment = true until we're sure, preventing the poll from
+    // falsely detecting a pause and setting isUserPaused = true.
+    let state = await this.spotify.getPlaybackState()
+    for (let attempt = 0; attempt < 4 && !state?.is_playing; attempt++) {
+      await new Promise(r => setTimeout(r, 1250))
+      state = await this.spotify.getPlaybackState()
+    }
+
+    // Only mark as playing once Spotify confirms it; if it never confirms the poll
+    // will pick up real playback state on its own without falsely pausing.
+    this.lastKnownIsPlaying = state?.is_playing ?? false
+
     const progress = state?.progress_ms ?? 0
     const duration = state?.item?.duration_ms ?? this.currentTrack.duration_ms
     const remaining = Math.max(duration - progress, 0)
@@ -392,7 +405,12 @@ export class RadioStation {
   }
 
   private shouldFireSegment(segment: SegmentConfig): boolean {
-    if (segment.trigger === 'before_song' || segment.trigger === 'after_song') {
+    if (segment.trigger === 'before_song') {
+      if (this.songCount === 0) return false // intro already introduces the first song
+      const interval = segment.interval ?? 1
+      return this.songCount % interval === 0
+    }
+    if (segment.trigger === 'after_song') {
       const interval = segment.interval ?? 1
       return this.songCount % interval === 0
     }
@@ -491,7 +509,9 @@ export class RadioStation {
       try {
         const state = await this.spotify.getPlaybackState()
 
-        if (!state || !state.is_playing) {
+        if (state === null) return // API error — can't determine state, skip cycle
+
+        if (!state.is_playing) {
           if (this.isUserPaused) return // expected — user paused
 
           if (this.lastKnownIsPlaying) {
