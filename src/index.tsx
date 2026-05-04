@@ -1,12 +1,14 @@
 #!/usr/bin/env bun
+import React from 'react'
 import chalk from 'chalk'
+import { render } from 'ink'
 import { loadConfig } from './config.js'
 import { runOAuthFlow, getValidToken, tokensExist } from './auth/spotify.js'
 import { SpotifyClient } from './clients/spotify.js'
 import { LibrespotDevice } from './connect/librespot.js'
 import { RadioStation } from './radio.js'
 import { checkAudioPlayer } from './audio.js'
-import { setupControls } from './controls.js'
+import { App } from './ui/App.js'
 
 interface Args {
   config: string
@@ -217,29 +219,18 @@ async function main(): Promise<void> {
 
   const radio = new RadioStation(config, spotifyClientId, elevenLabsApiKey, targetDeviceId)
 
-  let isShuttingDown = false
-  const teardownControls = setupControls(radio)
+  const { waitUntilExit } = render(
+    <App radio={radio} config={config} />,
+    { exitOnCtrlC: false }
+  )
 
-  process.on('SIGINT', async () => {
-    if (isShuttingDown) {
-      console.log(chalk.dim('\nForce quitting...'))
-      process.exit(1)
-    }
-    isShuttingDown = true
-    teardownControls()
-    console.log(chalk.dim('\n\nStopping radio station...'))
-    await radio.stop()
-    console.log(chalk.dim('Goodbye!'))
-    process.exit(0)
-  })
-
-  try {
-    await radio.start()
-  } catch (err) {
-    teardownControls()
+  radio.start().catch(err => {
     console.error(chalk.red('Fatal error:'), (err as Error).message)
     process.exit(1)
-  }
+  })
+
+  await waitUntilExit()
+  process.exit(0)
 }
 
 main().catch(err => {

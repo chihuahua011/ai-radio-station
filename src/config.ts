@@ -259,12 +259,15 @@ export function renderTemplate(template: string, context: SegmentContext, extras
 }
 
 export function getTimeOfDay(): string {
-  const hour = new Date().getHours()
-  if (hour < 6) return 'late night'
-  if (hour < 12) return 'morning'
-  if (hour < 17) return 'afternoon'
-  if (hour < 21) return 'evening'
-  return 'night'
+  // const hour = new Date().getHours()
+  // if (hour < 6) return 'late night'
+  // if (hour < 12) return 'morning'
+  // if (hour < 17) return 'afternoon'
+  // if (hour < 21) return 'evening'
+  // return 'night'
+
+  // Just return the actual time in format "3:45 PM"
+  return new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: 'numeric' })
 }
 
 const LANGUAGE_NAMES: Record<string, string> = {
