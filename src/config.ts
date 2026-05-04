@@ -1,0 +1,214 @@
+import { readFileSync } from 'fs'
+import { parse } from 'yaml'
+
+export type SegmentTrigger =
+  | 'show_start'
+  | 'show_end'
+  | 'before_song'
+  | 'after_song'
+  | 'interval_minutes'
+
+export interface SegmentConfig {
+  id: string
+  trigger: SegmentTrigger
+  prompt: string
+  interval?: number
+  interval_minutes?: number
+}
+
+export interface ShowConfig {
+  show: {
+    name: string
+    host: string
+    tone: string
+    style: string
+    language?: string
+    system_prompt?: string
+    connect_device_name?: string
+    segment_audio?: 'duck' | 'pause'
+    duck_volume?: number
+  }
+  ai: {
+    provider: string
+    model: string
+  }
+  elevenlabs: {
+    voice_id: string
+    model_id: string
+  }
+  spotify: {
+    playlists: Array<{ id: string; name: string }>
+    device?: string
+  }
+  segments: SegmentConfig[]
+}
+
+export interface Track {
+  id: string
+  uri: string
+  name: string
+  artist: string
+  artists: string[]
+  album: string
+  duration_ms: number
+}
+
+export interface SegmentContext {
+  show: {
+    name: string
+    host: string
+    tone: string
+    style: string
+  }
+  currentTrack: Track | null
+  nextTrack: Track | null
+  timeOfDay: string
+  recentSegments: Array<{ id: string; text: string }>
+}
+
+const VALID_TRIGGERS: SegmentTrigger[] = [
+  'show_start',
+  'show_end',
+  'before_song',
+  'after_song',
+  'interval_minutes',
+]
+
+export function loadConfig(configPath: string): ShowConfig {
+  let raw: string
+  try {
+    raw = readFileSync(configPath, 'utf-8')
+  } catch {
+    throw new Error(`Cannot read config file: ${configPath}`)
+  }
+
+  let parsed: unknown
+  try {
+    parsed = parse(raw)
+  } catch (err) {
+    throw new Error(`Failed to parse YAML config: ${(err as Error).message}`)
+  }
+
+  const cfg = parsed as Record<string, unknown>
+
+  assertField(cfg, 'show', 'object')
+  const show = cfg.show as Record<string, unknown>
+  assertField(show, 'name', 'string', 'show.name')
+  assertField(show, 'host', 'string', 'show.host')
+  assertField(show, 'tone', 'string', 'show.tone')
+  assertField(show, 'style', 'string', 'show.style')
+
+  assertField(cfg, 'ai', 'object')
+  const ai = cfg.ai as Record<string, unknown>
+  assertField(ai, 'provider', 'string', 'ai.provider')
+  assertField(ai, 'model', 'string', 'ai.model')
+
+  assertField(cfg, 'elevenlabs', 'object')
+  const elevenlabs = cfg.elevenlabs as Record<string, unknown>
+  assertField(elevenlabs, 'voice_id', 'string', 'elevenlabs.voice_id')
+  assertField(elevenlabs, 'model_id', 'string', 'elevenlabs.model_id')
+
+  assertField(cfg, 'spotify', 'object')
+  const spotify = cfg.spotify as Record<string, unknown>
+  if (!Array.isArray(spotify.playlists) || spotify.playlists.length === 0) {
+    throw new Error('Config error: spotify.playlists must be a non-empty array')
+  }
+  for (const pl of spotify.playlists) {
+    if (!pl.id || typeof pl.id !== 'string') {
+      throw new Error('Config error: each spotify playlist must have an id string')
+    }
+  }
+
+  const segments: SegmentConfig[] = []
+  if (Array.isArray(cfg.segments)) {
+    for (const seg of cfg.segments) {
+      const s = seg as Record<string, unknown>
+      if (!s.id || typeof s.id !== 'string') throw new Error('Config error: each segment must have an id')
+      if (!s.trigger || !VALID_TRIGGERS.includes(s.trigger as SegmentTrigger)) {
+        throw new Error(`Config error: segment "${s.id}" has invalid trigger "${s.trigger}". Valid: ${VALID_TRIGGERS.join(', ')}`)
+      }
+      if (!s.prompt || typeof s.prompt !== 'string') {
+        throw new Error(`Config error: segment "${s.id}" must have a prompt string`)
+      }
+      if (s.trigger === 'interval_minutes' && (!s.interval_minutes || typeof s.interval_minutes !== 'number')) {
+        throw new Error(`Config error: segment "${s.id}" with trigger "interval_minutes" must have interval_minutes number`)
+      }
+      segments.push(s as unknown as SegmentConfig)
+    }
+  }
+
+  return {
+    show: show as ShowConfig['show'],
+    ai: ai as ShowConfig['ai'],
+    elevenlabs: elevenlabs as ShowConfig['elevenlabs'],
+    spotify: spotify as ShowConfig['spotify'],
+    segments,
+  }
+}
+
+function assertField(obj: Record<string, unknown>, key: string, type: string, path?: string): void {
+  const label = path ?? key
+  if (!(key in obj)) throw new Error(`Config error: missing required field "${label}"`)
+  if (type === 'object') {
+    if (typeof obj[key] !== 'object' || obj[key] === null) {
+      throw new Error(`Config error: "${label}" must be an object`)
+    }
+  } else if (typeof obj[key] !== type) {
+    throw new Error(`Config error: "${label}" must be a ${type}`)
+  }
+}
+
+const VARIABLE_REGEX = /\{\{([^}]+)\}\}/g
+
+const ALIASES: Record<string, string> = {
+  host: 'show.host',
+}
+
+export function renderTemplate(template: string, context: SegmentContext): string {
+  const flat: Record<string, string> = {
+    'show.name': context.show.name,
+    'show.host': context.show.host,
+    'show.tone': context.show.tone,
+    'show.style': context.show.style,
+    host: context.show.host,
+    'track.name': context.currentTrack?.name ?? 'the current track',
+    'track.artist': context.currentTrack?.artist ?? 'the artist',
+    'track.album': context.currentTrack?.album ?? '',
+    'next.name': context.nextTrack?.name ?? 'an upcoming track',
+    'next.artist': context.nextTrack?.artist ?? '',
+    time: context.timeOfDay,
+  }
+
+  return template.replace(VARIABLE_REGEX, (_, key: string) => {
+    const k = key.trim()
+    return flat[ALIASES[k] ?? k] ?? `{{${k}}}`
+  })
+}
+
+export function getTimeOfDay(): string {
+  const hour = new Date().getHours()
+  if (hour < 6) return 'late night'
+  if (hour < 12) return 'morning'
+  if (hour < 17) return 'afternoon'
+  if (hour < 21) return 'evening'
+  return 'night'
+}
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian',
+  pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', sv: 'Swedish', da: 'Danish',
+  no: 'Norwegian', fi: 'Finnish', ja: 'Japanese', ko: 'Korean', zh: 'Chinese',
+  ru: 'Russian', ar: 'Arabic', tr: 'Turkish', hi: 'Hindi',
+}
+
+export function getLanguageName(code: string): string {
+  return LANGUAGE_NAMES[code.toLowerCase().split('-')[0]] ?? code
+}
+
+export function buildDefaultSystemPrompt(config: ShowConfig): string {
+  const lang = config.show.language
+  const langInstruction = lang && lang !== 'en'
+    ? ` Always speak and respond exclusively in ${getLanguageName(lang)}.`
+    : ''
+  return `You are ${config.show.host}, the host of "${config.show.name}", a radio show with a ${config.show.tone} tone and ${config.show.style} style. Keep your responses concise and natural-sounding, as they will be read aloud. Speak directly to the listener, be engaging, and stay in character. Do not use markdown, emojis, or formatting—just plain spoken words. Keep responses under 100 words unless the prompt requires more.${langInstruction}`
+}

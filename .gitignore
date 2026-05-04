@@ -1,0 +1,13 @@
+# git ignore for Bun project
+node_modules/
+dist/
+*.log
+*.env
+.DS_Store
+
+# Ignore show configuration files
+show.yaml
+*.show.yaml
+
+# Ignore AI-generated content and related files
+.claude/

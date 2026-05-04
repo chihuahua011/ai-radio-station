@@ -1,0 +1,676 @@
+import chalk from 'chalk'
+import type { ShowConfig, SegmentConfig, SegmentContext, SegmentTrigger, Track } from './config.js'
+import { renderTemplate, getTimeOfDay } from './config.js'
+import { SpotifyClient } from './clients/spotify.js'
+import { ElevenLabsClient } from './clients/elevenlabs.js'
+import { AIClient } from './clients/ai.js'
+import { LibrespotDevice } from './connect/librespot.js'
+import { playAudio } from './audio.js'
+
+const FADE_DURATION_MS = 1500
+const DUCK_VOLUME_DEFAULT = 15
+const PREGEN_LEAD_MS = 20_000  // start pre-generating this many ms before track ends
+const POLL_INTERVAL_MS = 3_000 // how often to check Spotify state
+
+interface PreGenEntry {
+  text: string
+  audioPath: string
+}
+
+export class RadioStation {
+  private config: ShowConfig
+  private spotify: SpotifyClient
+  private elevenlabs: ElevenLabsClient
+  private ai: AIClient
+  private librespot: LibrespotDevice | null = null
+
+  private isRunning = false
+  private isPlayingSegment = false  // locked during transitions / segment playback
+  private isUserPaused = false      // user deliberately paused (CLI or Spotify app)
+  private lastKnownIsPlaying = false
+
+  private trackQueue: Track[] = []
+  private currentTrack: Track | null = null
+  private nextTrack: Track | null = null
+  private songCount = 0
+  private currentVolume = 100
+
+  private segmentHistory: Array<{ id: string; text: string }> = []
+  private preGeneratedSegments = new Map<string, PreGenEntry>()
+
+  private trackEndTimer: ReturnType<typeof setTimeout> | null = null
+  private preGenTimer: ReturnType<typeof setTimeout> | null = null
+  private intervalTimers: ReturnType<typeof setInterval>[] = []
+  private pollTimer: ReturnType<typeof setInterval> | null = null
+
+  private targetDeviceId?: string
+  private keepAliveResolve: (() => void) | null = null
+
+  private timerSetAt = 0
+  private timerDuration = 0
+
+  constructor(
+    config: ShowConfig,
+    spotifyClientId: string,
+    elevenLabsApiKey: string,
+    deviceId?: string
+  ) {
+    this.config = config
+    this.spotify = new SpotifyClient(spotifyClientId)
+    this.elevenlabs = new ElevenLabsClient(elevenLabsApiKey)
+    this.ai = new AIClient(config.ai.provider, config.ai.model)
+
+    const connectName = config.show.connect_device_name
+    if (connectName) {
+      this.librespot = new LibrespotDevice(connectName, spotifyClientId)
+    }
+
+    this.targetDeviceId = deviceId
+  }
+
+  // ─── Public API ────────────────────────────────────────────────────────────
+
+  async start(): Promise<void> {
+    this.isRunning = true
+    this.printBanner()
+    await this.initQueue()
+
+    if (this.librespot) {
+      console.log(chalk.dim(`Starting Spotify Connect device "${this.librespot.deviceName}"...`))
+      await this.librespot.start()
+      console.log(chalk.dim('Waiting for device to register...'))
+      this.targetDeviceId = await this.librespot.resolveDeviceId(this.spotify)
+      console.log(chalk.green(`✓ Spotify Connect device ready`))
+    } else if (this.targetDeviceId) {
+      console.log(chalk.dim(`Transferring playback to device ${this.targetDeviceId}...`))
+      await this.spotify.transferPlayback(this.targetDeviceId)
+    } else {
+      console.log(chalk.dim('Resolving active Spotify device...'))
+      this.targetDeviceId = await this.spotify.ensureActiveDevice()
+    }
+
+    await this.handleTrigger('show_start')
+    await this.startNextSong()
+
+    this.scheduleIntervalSegments()
+    this.startPolling()
+
+    await this.keepAlive()
+  }
+
+  async stop(): Promise<void> {
+    if (!this.isRunning) return
+    this.isRunning = false
+
+    this.clearTimers()
+    this.discardPreGenerated()
+
+    if (!this.isPlayingSegment) {
+      this.isPlayingSegment = true
+      await this.handleTrigger('show_end').catch(() => {})
+    }
+
+    await this.spotify.pause(this.targetDeviceId).catch(() => {})
+    await this.librespot?.stop().catch(() => {})
+
+    this.keepAliveResolve?.()
+  }
+
+  /** Skip the current track. Plays any already pre-generated before_song, skips after_song. */
+  async skip(): Promise<void> {
+    if (!this.isRunning || this.isPlayingSegment) return
+    this.isPlayingSegment = true
+    this.isUserPaused = false
+
+    try {
+      // Discard after_song pre-gen — not relevant for a skipped song
+      this.discardPreGeneratedByTrigger('after_song')
+      // Cancel the pre-gen timer (it was for the song we're skipping)
+      if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+      if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+
+      console.log(chalk.cyan('\n⏭ Skipping...'))
+      if (this.librespot) {
+        await this.spotify.fadeVolume(this.currentVolume, 0, 500, this.targetDeviceId)
+      }
+      await this.spotify.pause(this.targetDeviceId)
+
+      await this.startNextSong({ skipBeforeSongIfNotReady: true })
+    } catch (err) {
+      console.error(chalk.red('Skip failed:'), (err as Error).message)
+    } finally {
+      this.isPlayingSegment = false
+    }
+  }
+
+  /** Full DJ transition: fade out → after_song segment → before_song → next song. */
+  async advance(): Promise<void> {
+    if (!this.isRunning || this.isPlayingSegment) return
+    this.isPlayingSegment = true
+    this.isUserPaused = false
+
+    try {
+      if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+      if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+
+      console.log(chalk.cyan('\n⏭ DJ transition...'))
+      if (this.librespot) {
+        await this.spotify.fadeVolume(this.currentVolume, 0, FADE_DURATION_MS, this.targetDeviceId)
+      }
+      await this.spotify.pause(this.targetDeviceId)
+      this.lastKnownIsPlaying = false
+
+      await this.handleTrigger('after_song')
+      await this.startNextSong()
+    } catch (err) {
+      console.error(chalk.red('Advance failed:'), (err as Error).message)
+    } finally {
+      this.isPlayingSegment = false
+    }
+  }
+
+  /** Toggle pause/resume. Tracks user intent separately from segment transitions. */
+  async togglePause(): Promise<void> {
+    if (!this.isRunning || this.isPlayingSegment) return
+
+    if (this.isUserPaused) {
+      this.isUserPaused = false
+      this.lastKnownIsPlaying = true
+      await this.spotify.resume(this.targetDeviceId)
+      console.log(chalk.cyan('▶ Resumed'))
+
+      // Re-sync the timer from actual Spotify state
+      const state = await this.spotify.getPlaybackState()
+      if (state?.progress_ms !== undefined && state.item) {
+        const remaining = state.item.duration_ms - state.progress_ms
+        this.setTrackEndTimer(remaining)
+      }
+    } else {
+      this.isUserPaused = true
+      this.lastKnownIsPlaying = false
+      if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+      if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+      await this.spotify.pause(this.targetDeviceId)
+      console.log(chalk.dim('⏸ Paused'))
+    }
+  }
+
+  // ─── Initialisation ────────────────────────────────────────────────────────
+
+  private async initQueue(): Promise<void> {
+    const allTracks: Track[] = []
+    for (const playlist of this.config.spotify.playlists) {
+      console.log(chalk.dim(`Loading playlist: ${playlist.name || playlist.id}...`))
+      try {
+        const tracks = await this.spotify.getPlaylistTracks(playlist.id)
+        allTracks.push(...tracks)
+      } catch (err) {
+        console.error(chalk.yellow(`Failed to load playlist ${playlist.id}:`), (err as Error).message)
+      }
+    }
+    if (allTracks.length === 0) {
+      throw new Error('No tracks loaded from any playlist. Check your Spotify playlist IDs.')
+    }
+    this.trackQueue = shuffle(allTracks)
+    console.log(chalk.green(`Loaded ${this.trackQueue.length} tracks from ${this.config.spotify.playlists.length} playlist(s)`))
+  }
+
+  // ─── Song transitions ──────────────────────────────────────────────────────
+
+  private async startNextSong(opts: { skipBeforeSongIfNotReady?: boolean } = {}): Promise<void> {
+    if (!this.isRunning) return
+
+    if (this.trackQueue.length < 2) {
+      this.trackQueue.push(...await this.refillQueue())
+    }
+
+    this.currentTrack = this.trackQueue.shift() ?? null
+    this.nextTrack = this.trackQueue[0] ?? null
+
+    if (!this.currentTrack) return
+
+    if (opts.skipBeforeSongIfNotReady) {
+      // Only play before_song if it was already pre-generated (instant, no delay)
+      await this.handleTriggerPreGenOnly('before_song')
+    } else {
+      await this.handleTrigger('before_song')
+    }
+
+    if (!this.isRunning) return
+
+    console.log(
+      chalk.cyan('\n♪ Now Playing:'),
+      chalk.bold(this.currentTrack.name),
+      chalk.dim(`by ${this.currentTrack.artist}`)
+    )
+
+    try {
+      await this.spotify.play(this.currentTrack.uri, this.targetDeviceId)
+      if (this.nextTrack) {
+        await this.spotify.addToQueue(this.nextTrack.uri, this.targetDeviceId)
+      }
+      await this.restoreVolume()
+    } catch (err) {
+      console.error(chalk.red('Failed to start Spotify playback:'), (err as Error).message)
+      return
+    }
+
+    this.songCount++
+    this.lastKnownIsPlaying = true
+
+    // Wait briefly for Spotify to register, then sync the timer
+    await new Promise(r => setTimeout(r, 1500))
+    const state = await this.spotify.getPlaybackState()
+    const progress = state?.progress_ms ?? 0
+    const duration = state?.item?.duration_ms ?? this.currentTrack.duration_ms
+    const remaining = Math.max(duration - progress, 0)
+
+    // Sync volume so we know what to restore to after future fades
+    const deviceVolume = (state?.device as { volume_percent?: number } | null)?.volume_percent
+    if (deviceVolume !== undefined && deviceVolume > 0) {
+      this.currentVolume = deviceVolume
+    }
+
+    this.setTrackEndTimer(remaining)
+  }
+
+  private setTrackEndTimer(remainingMs: number): void {
+    if (this.trackEndTimer) clearTimeout(this.trackEndTimer)
+
+    const delay = Math.max(remainingMs - 5000, 1000)
+    this.timerSetAt = Date.now()
+    this.timerDuration = delay
+
+    this.trackEndTimer = setTimeout(() => {
+      this.onTrackNearlyDone().catch(err => {
+        console.error(chalk.red('Track transition error:'), err)
+        this.isPlayingSegment = false
+      })
+    }, delay)
+
+    this.schedulePreGeneration(remainingMs)
+  }
+
+  private async onTrackNearlyDone(): Promise<void> {
+    if (!this.isRunning || this.isPlayingSegment) return
+    this.isPlayingSegment = true
+
+    try {
+      if (this.librespot) {
+        await this.spotify.fadeVolume(this.currentVolume, 0, FADE_DURATION_MS, this.targetDeviceId)
+      }
+      await this.spotify.pause(this.targetDeviceId)
+      this.lastKnownIsPlaying = false
+
+      await this.handleTrigger('after_song')
+      await this.startNextSong()
+    } finally {
+      this.isPlayingSegment = false
+    }
+  }
+
+  // ─── Pre-generation ────────────────────────────────────────────────────────
+
+  private schedulePreGeneration(remainingMs: number): void {
+    if (this.preGenTimer) clearTimeout(this.preGenTimer)
+    const delay = remainingMs - PREGEN_LEAD_MS
+    if (delay < 2000) return // not enough runway
+
+    this.preGenTimer = setTimeout(() => {
+      this.preGenerateNextTransition().catch(() => {})
+    }, delay)
+  }
+
+  private async preGenerateNextTransition(): Promise<void> {
+    if (!this.isRunning || this.isPlayingSegment) return
+
+    const afterSong = this.config.segments.filter(s =>
+      s.trigger === 'after_song' && this.shouldFireSegment(s)
+    )
+
+    // before_song fires for songCount + 1 (the next song)
+    const nextSongCount = this.songCount + 1
+    const beforeSong = this.config.segments.filter(s =>
+      s.trigger === 'before_song' &&
+      nextSongCount % (s.interval ?? 1) === 0
+    )
+
+    const toPreGen = [...afterSong, ...beforeSong].filter(s =>
+      !this.preGeneratedSegments.has(s.id)
+    )
+    if (toPreGen.length === 0) return
+
+    console.log(chalk.dim(`[Pre-gen] Preparing ${toPreGen.length} segment(s) in background...`))
+
+    // Generate all in parallel
+    await Promise.allSettled(toPreGen.map(async segment => {
+      try {
+        const context = this.buildPreGenContext(segment.trigger)
+        const prompt = renderTemplate(segment.prompt, context)
+        const text = await this.ai.generateSegmentText(prompt, this.config, context)
+        if (!text) return
+
+        const audioPath = await this.synthesize(text)
+        if (!audioPath) return
+
+        this.preGeneratedSegments.set(segment.id, { text, audioPath })
+      } catch {
+        // Non-fatal — executeSegment will generate on-demand if missing
+      }
+    }))
+
+    const ready = [...this.preGeneratedSegments.keys()]
+    if (ready.length > 0) {
+      console.log(chalk.dim(`[Pre-gen] Ready: ${ready.join(', ')}`))
+    }
+  }
+
+  // ─── Segment execution ─────────────────────────────────────────────────────
+
+  private async handleTrigger(trigger: SegmentTrigger): Promise<void> {
+    const segments = this.config.segments.filter(s => s.trigger === trigger)
+    for (const segment of segments) {
+      if (!this.shouldFireSegment(segment)) continue
+      await this.executeSegment(segment)
+    }
+  }
+
+  /** Only fires segments that already have pre-generated audio (zero wait time). */
+  private async handleTriggerPreGenOnly(trigger: SegmentTrigger): Promise<void> {
+    const segments = this.config.segments.filter(s => s.trigger === trigger)
+    for (const segment of segments) {
+      if (!this.shouldFireSegment(segment)) continue
+      if (!this.preGeneratedSegments.has(segment.id)) continue
+      await this.executeSegment(segment)
+    }
+  }
+
+  private shouldFireSegment(segment: SegmentConfig): boolean {
+    if (segment.trigger === 'before_song' || segment.trigger === 'after_song') {
+      const interval = segment.interval ?? 1
+      return this.songCount % interval === 0
+    }
+    return true
+  }
+
+  private async executeSegment(segment: SegmentConfig): Promise<void> {
+    const preGen = this.preGeneratedSegments.get(segment.id)
+    this.preGeneratedSegments.delete(segment.id)
+
+    let text: string
+    let audioPath: string | null
+
+    if (preGen) {
+      text = preGen.text
+      audioPath = preGen.audioPath
+      console.log(chalk.magenta(`\n[${segment.id}]`), chalk.italic(text), chalk.dim('(pre-generated)'))
+    } else {
+      console.log(chalk.magenta(`\n[${segment.id}] Generating segment...`))
+      const context = this.buildContext()
+      const prompt = renderTemplate(segment.prompt, context)
+
+      const generated = await this.ai.generateSegmentText(prompt, this.config, context)
+      if (!generated) return
+      text = generated
+
+      console.log(chalk.magenta(`[${segment.id}]`), chalk.italic(text))
+      audioPath = await this.synthesize(text)
+      if (!audioPath) return
+    }
+
+    this.segmentHistory.push({ id: segment.id, text })
+    if (this.segmentHistory.length > 10) this.segmentHistory.shift()
+
+    try {
+      await playAudio(audioPath)
+    } catch (err) {
+      console.error(chalk.yellow('Audio playback failed:'), (err as Error).message)
+    } finally {
+      await this.elevenlabs.cleanup(audioPath)
+    }
+  }
+
+  private async synthesize(text: string): Promise<string | null> {
+    return this.elevenlabs.synthesize(
+      text,
+      this.config.elevenlabs.voice_id,
+      this.config.elevenlabs.model_id,
+      this.config.show.language
+    )
+  }
+
+  // ─── Interval segments ─────────────────────────────────────────────────────
+
+  private scheduleIntervalSegments(): void {
+    const segments = this.config.segments.filter(s => s.trigger === 'interval_minutes')
+    for (const segment of segments) {
+      const ms = (segment.interval_minutes ?? 20) * 60 * 1000
+      const timer = setInterval(async () => {
+        if (!this.isRunning || this.isPlayingSegment || this.isUserPaused) return
+        this.isPlayingSegment = true
+        try {
+          await this.runIntervalSegment(segment)
+        } catch (err) {
+          console.error(chalk.yellow('Interval segment error:'), err)
+        } finally {
+          this.isPlayingSegment = false
+        }
+      }, ms)
+      this.intervalTimers.push(timer)
+    }
+  }
+
+  private async runIntervalSegment(segment: SegmentConfig): Promise<void> {
+    const mode = this.config.show.segment_audio ?? 'pause'
+    const duckVolume = this.config.show.duck_volume ?? DUCK_VOLUME_DEFAULT
+
+    if (mode === 'duck' && this.librespot) {
+      await this.spotify.fadeVolume(this.currentVolume, duckVolume, FADE_DURATION_MS, this.targetDeviceId)
+      await this.executeSegment(segment)
+      await this.spotify.fadeVolume(duckVolume, this.currentVolume, FADE_DURATION_MS, this.targetDeviceId)
+    } else {
+      await this.spotify.pause(this.targetDeviceId)
+      await this.executeSegment(segment)
+      await this.spotify.resume(this.targetDeviceId)
+    }
+  }
+
+  // ─── Polling ───────────────────────────────────────────────────────────────
+
+  private startPolling(): void {
+    this.pollTimer = setInterval(async () => {
+      if (!this.isRunning || this.isPlayingSegment) return
+
+      try {
+        const state = await this.spotify.getPlaybackState()
+
+        if (!state || !state.is_playing) {
+          if (this.isUserPaused) return // expected — user paused
+
+          if (this.lastKnownIsPlaying) {
+            // Was playing → now stopped externally (Spotify app pause / track end race)
+            console.log(chalk.dim('[Poll] Paused from Spotify app'))
+            this.isUserPaused = true
+            this.lastKnownIsPlaying = false
+            if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+            if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+          }
+          return
+        }
+
+        // Playback is active ─────────────────────────────────────────────────
+
+        if (this.isUserPaused) {
+          // User resumed from Spotify app
+          console.log(chalk.dim('[Poll] Resumed from Spotify app'))
+          this.isUserPaused = false
+        }
+
+        this.lastKnownIsPlaying = true
+
+        // Sync volume from device so we restore to the user's current setting
+        const deviceVolume = (state.device as { volume_percent?: number } | null)?.volume_percent
+        if (deviceVolume !== undefined && deviceVolume > 0) {
+          this.currentVolume = deviceVolume
+        }
+
+        const stateTrackId = (state.item as { id?: string } | null)?.id
+
+        if (stateTrackId && stateTrackId !== this.currentTrack?.id) {
+          // Track changed externally (skipped in Spotify app)
+          const item = state.item as SpotifyItem | null
+          if (item) {
+            console.log(chalk.dim(`[Poll] Track changed externally → ${item.name}`))
+            this.currentTrack = mapStateItem(item)
+            this.nextTrack = this.trackQueue[0] ?? null
+            // Discard stale pre-gen — it was for the old next track
+            this.discardPreGenerated()
+            const remaining = item.duration_ms - (state.progress_ms ?? 0)
+            this.setTrackEndTimer(remaining)
+          }
+          return
+        }
+
+        // Same track: re-sync timer if it's drifted
+        if (state.progress_ms !== undefined && state.item) {
+          const item = state.item as { duration_ms: number }
+          const actualRemaining = item.duration_ms - state.progress_ms
+          const timerElapsed = Date.now() - this.timerSetAt
+          const expectedRemaining = this.timerDuration - timerElapsed + 5000
+
+          if (Math.abs(actualRemaining - expectedRemaining) > 10_000) {
+            this.setTrackEndTimer(actualRemaining)
+          }
+        }
+      } catch {
+        // Poll errors are non-fatal
+      }
+    }, POLL_INTERVAL_MS)
+  }
+
+  // ─── Context builders ──────────────────────────────────────────────────────
+
+  private buildContext(): SegmentContext {
+    return {
+      show: {
+        name: this.config.show.name,
+        host: this.config.show.host,
+        tone: this.config.show.tone,
+        style: this.config.show.style,
+      },
+      currentTrack: this.currentTrack,
+      nextTrack: this.nextTrack,
+      timeOfDay: getTimeOfDay(),
+      recentSegments: [...this.segmentHistory],
+    }
+  }
+
+  private buildPreGenContext(trigger: SegmentTrigger): SegmentContext {
+    const base = this.buildContext()
+    if (trigger === 'before_song') {
+      // When before_song fires, the old next track will be current
+      return {
+        ...base,
+        currentTrack: this.nextTrack,
+        nextTrack: this.trackQueue[1] ?? null,
+      }
+    }
+    return base // after_song: current track is the one that will have just ended
+  }
+
+  // ─── Helpers ───────────────────────────────────────────────────────────────
+
+  private async restoreVolume(): Promise<void> {
+    await this.spotify.setVolume(this.currentVolume, this.targetDeviceId)
+  }
+
+  private discardPreGenerated(): void {
+    for (const { audioPath } of this.preGeneratedSegments.values()) {
+      this.elevenlabs.cleanup(audioPath).catch(() => {})
+    }
+    this.preGeneratedSegments.clear()
+  }
+
+  private discardPreGeneratedByTrigger(trigger: SegmentTrigger): void {
+    for (const [id, entry] of this.preGeneratedSegments) {
+      const seg = this.config.segments.find(s => s.id === id)
+      if (seg?.trigger === trigger) {
+        this.elevenlabs.cleanup(entry.audioPath).catch(() => {})
+        this.preGeneratedSegments.delete(id)
+      }
+    }
+  }
+
+  private clearTimers(): void {
+    if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+    if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+    if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null }
+    for (const t of this.intervalTimers) clearInterval(t)
+    this.intervalTimers = []
+  }
+
+  private async refillQueue(): Promise<Track[]> {
+    const allTracks: Track[] = []
+    for (const playlist of this.config.spotify.playlists) {
+      try {
+        const tracks = await this.spotify.getPlaylistTracks(playlist.id)
+        allTracks.push(...tracks)
+      } catch {}
+    }
+    return shuffle(allTracks)
+  }
+
+  private keepAlive(): Promise<void> {
+    return new Promise(resolve => { this.keepAliveResolve = resolve })
+  }
+
+  private printBanner(): void {
+    const { show, ai, spotify } = this.config
+    const mode = show.segment_audio ?? 'pause'
+    const deviceLabel = show.connect_device_name
+      ? `librespot (${show.connect_device_name})`
+      : 'Spotify Connect'
+    const langLabel = show.language && show.language !== 'en'
+      ? ` · ${show.language.toUpperCase()}`
+      : ''
+    console.log('\n' + chalk.bold.blue('━'.repeat(50)))
+    console.log(chalk.bold.white(` 📻 ${show.name}${langLabel}`))
+    console.log(chalk.dim(` Hosted by ${show.host} · ${show.tone}`))
+    console.log(chalk.dim(` AI: ${ai.provider}/${ai.model}`))
+    console.log(chalk.dim(` Device: ${deviceLabel} · Segments: ${mode}`))
+    console.log(chalk.dim(` Playlists: ${spotify.playlists.map(p => p.name || p.id).join(', ')}`))
+    console.log(chalk.bold.blue('━'.repeat(50)) + '\n')
+  }
+}
+
+// ─── Utilities ────────────────────────────────────────────────────────────────
+
+interface SpotifyItem {
+  id: string
+  uri: string
+  name: string
+  artists: Array<{ name: string }>
+  album: { name: string }
+  duration_ms: number
+}
+
+function mapStateItem(item: SpotifyItem): Track {
+  return {
+    id: item.id,
+    uri: item.uri,
+    name: item.name,
+    artist: item.artists[0]?.name ?? 'Unknown',
+    artists: item.artists.map(a => a.name),
+    album: item.album.name,
+    duration_ms: item.duration_ms,
+  }
+}
+
+function shuffle<T>(array: T[]): T[] {
+  const arr = [...array]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}

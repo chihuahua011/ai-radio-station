@@ -1,0 +1,78 @@
+show:
+  name: "Morning Drive"
+  host: "Alex"
+  tone: "upbeat, energetic, witty"
+  style: "morning drive radio"
+
+  # Register as a local Spotify Connect device via librespot (brew install librespot).
+  # When set, no external Spotify app is needed — audio plays directly on this machine.
+  connect_device_name: "AI Radio Station"
+
+  # How to handle music during timed (interval_minutes) segments:
+  #   duck  — fade music to duck_volume%, play TTS on top, fade back up (requires librespot)
+  #   pause — pause Spotify, play TTS, resume (works without librespot)
+  segment_audio: "duck"
+  duck_volume: 15   # 0-100
+  
+  # Optional: override the default system prompt
+  # system_prompt: "You are Alex, a chill radio host who loves indie music..."
+
+ai:
+  provider: "anthropic"   # anthropic | openai | google
+  model: "claude-sonnet-4-6"
+
+elevenlabs:
+  # Find voice IDs at: https://elevenlabs.io/app/voice-library
+  voice_id: "0S5oIfi8zOZixuSj8K6n"   # Ivanna
+  model_id: "eleven_turbo_v2_5"       # Low latency model
+
+spotify:
+  # Find playlist IDs from the Spotify URL: open.spotify.com/playlist/<ID>
+  playlists:
+    - id: "35OyUAE7vwajoFPc5GkWci"
+      name: "Morning Drive"
+    - id: "0SHCREbo3cUVBiyYKCw5so"
+      name: "Upbeat Vibes"
+
+  # Optional: target a specific Spotify Connect device (use --list-devices to find)
+  # device: "My Speaker"
+
+segments:
+  - id: "intro"
+    trigger: "show_start"
+    prompt: >
+      Kick off {{show.name}} with a short energetic intro. Welcome listeners to the show,
+      introduce yourself as {{host}}, and get them excited for the music ahead.
+      Keep it under 10 seconds.
+
+  - id: "song_intro"
+    trigger: "before_song"
+    interval: 2   # Fire every 2 songs
+    prompt: >
+      Introduce the upcoming song "{{track.name}}" by {{track.artist}}.
+      Make it feel natural and conversational, like a real radio host would.
+      Maybe mention something interesting about the artist or why this song fits the vibe.
+      Keep it to 1-2 sentences and under 10 seconds.
+
+  - id: "time_check"
+    trigger: "interval_minutes"
+    interval_minutes: 30
+    prompt: >
+      Do a quick time check and energy boost for listeners. It's {{time}}.
+      Keep it short and punchy — just a few sentences to keep the energy going.
+      Keep it under 5 seconds.
+
+  - id: "fun_fact"
+    trigger: "after_song"
+    interval: 4   # Fire after every 4th song
+    prompt: >
+      Share a quick, interesting music fact or trivia. It can be about
+      "{{track.name}}" by {{track.artist}} we just heard, or any fun music fact.
+      Keep it to 1-2 sentences and under 10 seconds.
+
+  - id: "outro"
+    trigger: "show_end"
+    prompt: >
+      Wrap up {{show.name}} with a warm outro. Thank the listeners for tuning in,
+      say goodbye as {{host}}, and leave them with something memorable.
+      Keep it under 8 seconds.
