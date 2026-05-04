@@ -24,6 +24,7 @@
     "@ai-sdk/google": "^1.0.0",
     "@ai-sdk/openai": "^1.0.0",
     "@elevenlabs/elevenlabs-js": "^2.0.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@spotify/web-api-ts-sdk": "^1.2.0",
     "ai": "^4.0.0",
     "chalk": "^5.0.0",

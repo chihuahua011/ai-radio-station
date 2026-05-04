@@ -7,6 +7,7 @@ import { AIClient } from './clients/ai.js'
 import { LibrespotDevice } from './connect/librespot.js'
 import { playAudio } from './audio.js'
 import { runTools } from './tools/index.js'
+import { MCPClientManager } from './clients/mcp.js'
 
 const FADE_DURATION_MS = 1500
 const DUCK_VOLUME_DEFAULT = 15
@@ -24,6 +25,7 @@ export class RadioStation {
   private elevenlabs: ElevenLabsClient
   private ai: AIClient
   private librespot: LibrespotDevice | null = null
+  private mcpManager: MCPClientManager
 
   private isRunning = false
   private isPlayingSegment = false  // locked during transitions / segment playback
@@ -60,6 +62,7 @@ export class RadioStation {
     this.spotify = new SpotifyClient(spotifyClientId)
     this.elevenlabs = new ElevenLabsClient(elevenLabsApiKey)
     this.ai = new AIClient(config.ai.provider, config.ai.model)
+    this.mcpManager = new MCPClientManager(config.mcp?.servers ?? [])
 
     const connectName = config.show.connect_device_name
     if (connectName) {
@@ -113,6 +116,7 @@ export class RadioStation {
 
     await this.spotify.pause(this.targetDeviceId).catch(() => {})
     await this.librespot?.stop().catch(() => {})
+    await this.mcpManager.disconnect().catch(() => {})
 
     this.keepAliveResolve?.()
   }
@@ -347,7 +351,7 @@ export class RadioStation {
     await Promise.allSettled(toPreGen.map(async segment => {
       try {
         const context = this.buildPreGenContext(segment.trigger)
-        const toolData = await runTools(segment.tools, this.config.show)
+        const toolData = await runTools(segment.tools, this.config.show, this.mcpManager)
         const prompt = renderTemplate(segment.prompt, context, toolData)
         const text = await this.ai.generateSegmentText(prompt, this.config, context)
         if (!text) return
@@ -409,7 +413,7 @@ export class RadioStation {
     } else {
       console.log(chalk.magenta(`\n[${segment.id}] Generating segment...`))
       const context = this.buildContext()
-      const toolData = await runTools(segment.tools, this.config.show)
+      const toolData = await runTools(segment.tools, this.config.show, this.mcpManager)
       const prompt = renderTemplate(segment.prompt, context, toolData)
 
       const generated = await this.ai.generateSegmentText(prompt, this.config, context)

@@ -1,8 +1,10 @@
 import { resolve } from 'path'
 import chalk from 'chalk'
 import type { ShowConfig, ToolEntry } from '../config.js'
+import type { MCPClientManager } from '../clients/mcp.js'
 import weatherTool from './weather.js'
 import newsTool from './news.js'
+import { createMCPToolFn } from './mcp.js'
 
 export type { ToolEntry }
 
@@ -34,7 +36,20 @@ interface ResolvedTool {
   config: Record<string, unknown>
 }
 
-async function resolveToolEntry(entry: ToolEntry): Promise<ResolvedTool | null> {
+async function resolveToolEntry(entry: ToolEntry, mcpManager?: MCPClientManager): Promise<ResolvedTool | null> {
+  if (typeof entry === 'object' && 'mcp' in entry) {
+    if (!mcpManager) {
+      console.warn(chalk.yellow('[tools] MCP tool referenced but no MCP servers are configured'))
+      return null
+    }
+    const mcpEntry = entry as { mcp: string; tool: string; arguments?: Record<string, unknown> }
+    const { mcp: serverName, tool: toolName, arguments: args } = mcpEntry
+    return {
+      fn: createMCPToolFn(mcpManager, serverName, toolName, args),
+      config: {},
+    }
+  }
+
   if (typeof entry === 'string') {
     // Custom file path
     if (entry.startsWith('.') || entry.startsWith('/')) {
@@ -82,7 +97,8 @@ async function resolveToolEntry(entry: ToolEntry): Promise<ResolvedTool | null> 
 
 export async function runTools(
   tools: ToolEntry[] | undefined,
-  showConfig: ShowConfig['show']
+  showConfig: ShowConfig['show'],
+  mcpManager?: MCPClientManager
 ): Promise<ToolResult> {
   if (!tools || tools.length === 0) return {}
 
@@ -91,7 +107,7 @@ export async function runTools(
   for (const entry of tools) {
     let resolved: ResolvedTool | null = null
     try {
-      resolved = await resolveToolEntry(entry)
+      resolved = await resolveToolEntry(entry, mcpManager)
     } catch (err) {
       const label = typeof entry === 'string' ? entry : JSON.stringify(entry)
       console.warn(chalk.yellow(`[tools] Failed to load tool "${label}": ${(err as Error).message}`))

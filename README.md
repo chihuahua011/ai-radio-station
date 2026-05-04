@@ -67,6 +67,10 @@ Set a language code and pair it with a multilingual ElevenLabs model to run your
 
 Supports **Anthropic**, **OpenAI**, and **Google** (Gemini) out of the box. Switch providers with a single line in your config.
 
+### 🔌 MCP Server Integration
+
+Connect to any [Model Context Protocol](https://modelcontextprotocol.io) server over HTTP/SSE to pull live data into your segments. Define servers once in your config, then reference individual tools per segment — the result is injected into your prompt as `{{mcp.<server>.<tool>}}`.
+
 ### ⌨️ Interactive Controls
 
 Control playback from the terminal while the show runs:
@@ -234,6 +238,33 @@ Built-in tools include:
 - `weather`: Fetches current weather conditions for the show's configured location using the Open-Meteo API.
 - `news`: Fetches the latest headlines from the show's configured RSS feed.
 
+### MCP Server Tools
+
+You can connect to any MCP server that exposes an SSE endpoint and call its tools from segments. Declare your servers in the top-level `mcp` block, then reference them in a segment's `tools` list:
+
+```yaml
+mcp:
+  servers:
+    - name: my-server           # Unique name used to reference this server
+      url: http://localhost:3000/sse
+
+segments:
+  - id: "tech_update"
+    trigger: "interval_minutes"
+    interval_minutes: 45
+    tools:
+      - mcp: my-server
+        tool: get_headlines
+        arguments:
+          category: technology
+          count: 3
+    prompt: >
+      Here are the latest tech headlines: {{mcp.my-server.get_headlines}}
+      Summarise them in a casual, radio-friendly way.
+```
+
+The tool result is available as `{{mcp.<server-name>.<tool-name>}}` in the segment prompt.
+
 ### Custom Tools
 
 You can also built and integrate your own custom tools by specifying a TS file to run which exports a default function that returns data to be used in prompts. See `tools/weather.ts` for an example.
@@ -261,6 +292,7 @@ Prompts support template variables that are resolved at runtime:
 | `{{time}}` | `interval_minutes` |
 | `{{weather.*}}` | Segments with `tools: [weather]` |
 | `{{news.source}}`, `{{news.headlines}}` | Segments with `tools: [news]` |
+| `{{mcp.<server>.<tool>}}` | Segments with an MCP tool entry |
 
 ---
 

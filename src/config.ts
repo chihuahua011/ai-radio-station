@@ -8,10 +8,16 @@ export type SegmentTrigger =
   | 'after_song'
   | 'interval_minutes'
 
+export interface McpServerConfig {
+  name: string
+  url: string
+}
+
 export type ToolEntry =
   | string
   | { name: string; [key: string]: unknown }
   | { path: string; [key: string]: unknown }
+  | { mcp: string; tool: string; arguments?: Record<string, unknown> }
 
 export interface SegmentConfig {
   id: string
@@ -47,6 +53,9 @@ export interface ShowConfig {
   spotify: {
     playlists: Array<{ id: string; name: string }>
     device?: string
+  }
+  mcp?: {
+    servers: McpServerConfig[]
   }
   segments: SegmentConfig[]
 }
@@ -145,11 +154,28 @@ export function loadConfig(configPath: string): ShowConfig {
     }
   }
 
+  let mcp: ShowConfig['mcp'] | undefined
+  if ('mcp' in cfg && cfg.mcp != null) {
+    const mcpRaw = cfg.mcp as Record<string, unknown>
+    if (!Array.isArray(mcpRaw.servers)) {
+      throw new Error('Config error: mcp.servers must be an array')
+    }
+    const servers: McpServerConfig[] = []
+    for (const s of mcpRaw.servers) {
+      const srv = s as Record<string, unknown>
+      if (!srv.name || typeof srv.name !== 'string') throw new Error('Config error: each mcp server must have a name string')
+      if (!srv.url || typeof srv.url !== 'string') throw new Error('Config error: each mcp server must have a url string')
+      servers.push({ name: srv.name, url: srv.url })
+    }
+    mcp = { servers }
+  }
+
   return {
     show: show as ShowConfig['show'],
     ai: ai as ShowConfig['ai'],
     elevenlabs: elevenlabs as ShowConfig['elevenlabs'],
     spotify: spotify as ShowConfig['spotify'],
+    mcp,
     segments,
   }
 }

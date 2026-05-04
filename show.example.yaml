@@ -28,6 +28,14 @@ ai:
   provider: "anthropic"   # anthropic | openai | google
   model: "claude-sonnet-4-6"
 
+# Optional: connect to MCP (Model Context Protocol) servers to fetch live data for segments.
+# Each server must expose an SSE endpoint. Tools from these servers can be used in any segment
+# just like built-in tools, and their output is available as {{mcp.<server>.<tool>}} in prompts.
+# mcp:
+#   servers:
+#     - name: my-server          # Unique name used to reference this server in segment tools
+#       url: http://localhost:3000/sse
+
 elevenlabs:
   # Find voice IDs at: https://elevenlabs.io/app/voice-library
   voice_id: "0S5oIfi8zOZixuSj8K6n"   # Ivanna
@@ -121,3 +129,20 @@ segments:
       Wrap up {{show.name}} with a warm outro. Thank the listeners for tuning in,
       say goodbye as {{host}}, and leave them with something memorable.
       Keep it under 8 seconds.
+
+  # Example: MCP server tool usage.
+  # Calls the "get_headlines" tool on the "my-server" MCP server and injects the result
+  # as {{mcp.my-server.get_headlines}} in the prompt. Requires mcp.servers to be configured above.
+  # - id: "mcp_news"
+  #   trigger: "interval_minutes"
+  #   interval_minutes: 45
+  #   tools:
+  #     - mcp: my-server
+  #       tool: get_headlines
+  #       arguments:
+  #         category: technology
+  #         count: 3
+  #   prompt: >
+  #     Share a quick tech news update based on these headlines:
+  #     {{mcp.my-server.get_headlines}}
+  #     Keep it casual and under 15 seconds.
