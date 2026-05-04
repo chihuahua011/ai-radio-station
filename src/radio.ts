@@ -317,7 +317,8 @@ export class RadioStation {
     if (this.isGroupMode()) {
       this.groupSongCount++
       const group = this.getActiveGroup()
-      if (!this.pendingGroupTransition && group.transition_after_songs != null && this.groupSongCount >= group.transition_after_songs) {
+      const songThreshold = group.transition_after_songs ?? this.config.spotify.transition_after_songs
+      if (!this.pendingGroupTransition && songThreshold != null && this.groupSongCount >= songThreshold) {
         this.pendingGroupTransition = true
       }
     }
@@ -789,8 +790,9 @@ export class RadioStation {
 
   private scheduleGroupTransitionTimer(group: PlaylistGroup): void {
     if (this.groupTransitionTimer) { clearTimeout(this.groupTransitionTimer); this.groupTransitionTimer = null }
-    if (group.transition_after_minutes == null) return
-    const ms = group.transition_after_minutes * 60_000
+    const minutes = group.transition_after_minutes ?? this.config.spotify.transition_after_minutes
+    if (minutes == null) return
+    const ms = minutes * 60_000
     this.groupTransitionTimer = setTimeout(() => {
       this.pendingGroupTransition = true
     }, ms)

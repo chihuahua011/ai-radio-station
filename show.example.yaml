@@ -53,6 +53,10 @@ spotify:
     - id: "0SHCREbo3cUVBiyYKCw5so"
       name: "Upbeat Vibes"
 
+  # Default transition thresholds for all groups. Individual groups can override these.
+  # transition_after_minutes: 20
+  # transition_after_songs: 8
+
   # Alternative: group playlists by genre/mood and have the station rotate through them.
   # Groups play in random order. After all groups have played, the order is reshuffled and
   # loops. A group_transition segment fires between groups (see segments below).

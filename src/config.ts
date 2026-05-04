@@ -64,6 +64,8 @@ export interface ShowConfig {
     playlists?: Array<{ id: string; name: string }>
     groups?: PlaylistGroup[]
     device?: string
+    transition_after_minutes?: number
+    transition_after_songs?: number
   }
   mcp?: {
     servers: McpServerConfig[]
