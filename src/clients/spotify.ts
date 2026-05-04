@@ -33,6 +33,7 @@ function mapTrack(item: SpotifyTrack): Track {
     artists: item.artists.map(a => a.name),
     album: item.album.name,
     duration_ms: item.duration_ms,
+    image: item.album.images[0]?.url,
   }
 }
 
@@ -202,6 +203,15 @@ export class SpotifyClient {
       const vol = from + ((to - from) * i) / STEPS
       await this.setVolume(vol, deviceId)
       if (i < STEPS) await sleep(stepDelay)
+    }
+  }
+
+  async seek(positionMs: number, deviceId?: string): Promise<void> {
+    try {
+      const api = await this.sdk()
+      await api.player.seekToPosition(positionMs, deviceId ?? '')
+    } catch {
+      // Seek errors are non-fatal
     }
   }
 }

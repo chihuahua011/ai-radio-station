@@ -9,6 +9,7 @@ import { LibrespotDevice } from './connect/librespot.js'
 import { RadioStation } from './radio.js'
 import { checkAudioPlayer } from './audio.js'
 import { App } from './ui/App.js'
+import { NowPlayingManager } from './nowplaying.js'
 
 interface Args {
   config: string
@@ -219,6 +220,23 @@ async function main(): Promise<void> {
 
   const radio = new RadioStation(config, spotifyClientId, elevenLabsApiKey, targetDeviceId)
 
+  // macOS Now Playing integration (no-op on other platforms or if binary not built)
+  const nowPlaying = new NowPlayingManager()
+  await nowPlaying.start()
+
+  radio.on('track', ({ track }) => {
+    nowPlaying.updateTrack(track)
+    nowPlaying.updatePlayback('playing')
+  })
+  radio.on('pause', () => nowPlaying.updatePlayback('paused'))
+  radio.on('resume', () => nowPlaying.updatePlayback('playing'))
+
+  nowPlaying.on('command', async (cmd) => {
+    if (cmd === 'togglePlayPause') await radio.togglePause()
+    else if (cmd === 'nextTrack') await radio.skip()
+    else if (cmd === 'previousTrack') await radio.restartCurrentTrack()
+  })
+
   const { waitUntilExit } = render(
     <App radio={radio} config={config} />,
     { exitOnCtrlC: false }
@@ -230,6 +248,7 @@ async function main(): Promise<void> {
   })
 
   await waitUntilExit()
+  await nowPlaying.stop()
   process.exit(0)
 }
 

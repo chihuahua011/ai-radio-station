@@ -81,6 +81,7 @@ export interface Track {
   artists: string[]
   album: string
   duration_ms: number
+  image?: string
 }
 
 export interface SegmentContext {

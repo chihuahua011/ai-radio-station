@@ -17,7 +17,8 @@
     "start": "bun run src/index.tsx",
     "dev": "bun --watch src/index.tsx",
     "auth": "bun run src/index.tsx --auth",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:native": "mkdir -p bin && swiftc -framework Foundation -framework AppKit -framework MediaPlayer src/native/NowPlayingHelper.swift -o bin/NowPlayingHelper"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^1.0.0",

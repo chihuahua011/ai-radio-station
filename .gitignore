@@ -5,6 +5,9 @@ dist/
 *.env
 .DS_Store
 
+# macOS Now Playing native binary
+bin/
+
 # Ignore show configuration files
 show.yaml
 *.show.yaml

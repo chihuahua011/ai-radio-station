@@ -203,6 +203,23 @@ export class RadioStation extends EventEmitter {
     }
   }
 
+  /** Restart the current track from the beginning (seek to 0). */
+  async restartCurrentTrack(): Promise<void> {
+    if (!this.isRunning || !this.currentTrack) return
+    try {
+      await this.spotify.seek(0, this.targetDeviceId)
+      if (this.isUserPaused) {
+        this.isUserPaused = false
+        this.emit('resume')
+        await this.spotify.resume(this.targetDeviceId)
+      }
+      // Re-sync end timer from the full duration
+      this.setTrackEndTimer(this.currentTrack.duration_ms)
+    } catch (err) {
+      this.log('error', `Restart failed: ${(err as Error).message}`)
+    }
+  }
+
   /** Full DJ transition: fade out → after_song segment → before_song → next song. */
   async advance(): Promise<void> {
     if (!this.isRunning || this.isPlayingSegment) return
