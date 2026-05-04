@@ -76,6 +76,15 @@ Supports **Anthropic**, **OpenAI**, and **Google** (Gemini) out of the box. Swit
 
 Connect to any [Model Context Protocol](https://modelcontextprotocol.io) server over HTTP/SSE to pull live data into your segments. Define servers once in your config, then reference individual tools per segment — the result is injected into your prompt as `{{mcp.<server>.<tool>}}`.
 
+### 🍎 macOS Integration
+
+On macOS, the station integrates natively with the operating system:
+
+- **Now Playing widget** — current song, artist, and album art appear in the macOS media controls (Control Centre, lock screen, and Touch Bar). Pause, resume, and skip work from any standard media key or the widget itself.
+- **Menu bar icon** — a ♪ icon in the menu bar gives quick access to all controls without switching to the terminal: pause/resume, skip song, switch genre group or playlist, trigger any segment, and quit.
+
+Requires the native helper binary — see [Setup](#setup) step 2 for build instructions.
+
 ### ⌨️ Interactive Controls
 
 Control playback from the terminal while the show runs:
@@ -97,6 +106,7 @@ Control playback from the terminal while the show runs:
 - An [ElevenLabs](https://elevenlabs.io) API key
 - An API key for your chosen AI provider (Anthropic / OpenAI / Google)
 - _(Optional)_ [librespot](https://github.com/librespot-org/librespot) for audio ducking: `brew install librespot`
+- _(Optional, macOS only)_ Xcode Command Line Tools for the Now Playing widget and menu bar: `xcode-select --install`
 
 ---
 
@@ -110,7 +120,17 @@ cd ai-radio-station
 bun install
 ```
 
-### 2. Configure environment variables
+### 2. Build the macOS native helper _(optional, macOS only)_
+
+This compiles the Swift helper that powers the Now Playing widget and menu bar:
+
+```bash
+bun run build:native
+```
+
+The binary is written to `bin/NowPlayingHelper`. If you skip this step the station runs fine — you just won't get the macOS integrations.
+
+### 3. Configure environment variables
 
 Create a `.env` file in the project root:
 
@@ -129,7 +149,7 @@ ANTHROPIC_API_KEY=your_anthropic_api_key
 
 > When registering your Spotify app, add `http://localhost:8888/callback` as a Redirect URI.
 
-### 3. Authenticate with Spotify
+### 4. Authenticate with Spotify
 
 ```bash
 bun run auth
@@ -137,7 +157,7 @@ bun run auth
 
 This opens a browser for OAuth and saves tokens to `~/.ai-radio/spotify-tokens.json`.
 
-### 4. Configure your show
+### 5. Configure your show
 
 Copy the example config and customise it:
 
