@@ -10,6 +10,7 @@ import { RadioStation } from './radio.js'
 import { checkAudioPlayer } from './audio.js'
 import { App } from './ui/App.js'
 import { NowPlayingManager } from './nowplaying.js'
+import type { Track, ShowConfig } from './config.js'
 
 interface Args {
   config: string
@@ -157,7 +158,7 @@ async function main(): Promise<void> {
   }
 
   // Main radio mode
-  let config
+  let config: ShowConfig
   try {
     config = loadConfig(args.config)
   } catch (err) {
@@ -220,24 +221,45 @@ async function main(): Promise<void> {
 
   const radio = new RadioStation(config, spotifyClientId, elevenLabsApiKey, targetDeviceId)
 
-  // macOS Now Playing integration (no-op on other platforms or if binary not built)
+  // macOS Now Playing + menu bar integration (no-op on other platforms or if binary not built)
   const nowPlaying = new NowPlayingManager()
   await nowPlaying.start()
 
+  // Track state for menu rebuilds
+  let menuTrack: Track | null = null
+  let menuIsPaused = false
+
+  function sendMenuUpdate() {
+    nowPlaying.updateMenu({
+      nowPlayingLabel: menuTrack ? `${menuTrack.name} — ${menuTrack.artist}` : null,
+      isPaused: menuIsPaused,
+      groups: config.spotify.groups?.map(g => ({ id: g.id, name: g.name })) ?? [],
+      playlists: config.spotify.playlists ?? [],
+      segments: config.segments.map(s => ({ id: s.id, name: s.id })),
+    })
+  }
+
+  radio.on('ready', () => sendMenuUpdate())
+
   radio.on('track', ({ track }) => {
+    menuTrack = track
+    menuIsPaused = false
     nowPlaying.updateTrack(track)
     nowPlaying.updatePlayback('playing')
+    sendMenuUpdate()
   })
-  radio.on('pause', () => nowPlaying.updatePlayback('paused'))
-  radio.on('resume', () => nowPlaying.updatePlayback('playing'))
-
-  nowPlaying.on('command', async (cmd) => {
-    if (cmd === 'togglePlayPause') await radio.togglePause()
-    else if (cmd === 'nextTrack') await radio.skip()
-    else if (cmd === 'previousTrack') await radio.restartCurrentTrack()
+  radio.on('pause', () => {
+    menuIsPaused = true
+    nowPlaying.updatePlayback('paused')
+    sendMenuUpdate()
+  })
+  radio.on('resume', () => {
+    menuIsPaused = false
+    nowPlaying.updatePlayback('playing')
+    sendMenuUpdate()
   })
 
-  const { waitUntilExit } = render(
+  const { waitUntilExit, unmount } = render(
     <App radio={radio} config={config} />,
     { exitOnCtrlC: false }
   )
@@ -245,6 +267,17 @@ async function main(): Promise<void> {
   radio.start().catch(err => {
     console.error(chalk.red('Fatal error:'), (err as Error).message)
     process.exit(1)
+  })
+
+  nowPlaying.on('command', async (cmd) => {
+    if (cmd.name === 'togglePlayPause') await radio.togglePause()
+    else if (cmd.name === 'nextTrack') await radio.skip()
+    else if (cmd.name === 'previousTrack') await radio.restartCurrentTrack()
+    else if (cmd.name === 'advance') await radio.advance()
+    else if (cmd.name === 'jumpToGroup') await radio.jumpToGroup(cmd.groupId)
+    else if (cmd.name === 'jumpToPlaylist') await radio.jumpToPlaylist(cmd.playlistId)
+    else if (cmd.name === 'runSegment') await radio.runSegment(cmd.segmentId)
+    else if (cmd.name === 'quit') { unmount(); await nowPlaying.stop(); process.exit(0) }
   })
 
   await waitUntilExit()

@@ -6,7 +6,24 @@ import type { Track } from './config.js'
 
 const BINARY_PATH = join(import.meta.dir, '..', 'bin', 'NowPlayingHelper')
 
-type NowPlayingCommand = 'togglePlayPause' | 'nextTrack' | 'previousTrack'
+export type NowPlayingCommand =
+  | { name: 'togglePlayPause' | 'nextTrack' | 'previousTrack' | 'advance' | 'quit' }
+  | { name: 'jumpToGroup'; groupId: string }
+  | { name: 'jumpToPlaylist'; playlistId: string }
+  | { name: 'runSegment'; segmentId: string }
+
+export interface MenuEntry {
+  id: string
+  name: string
+}
+
+export interface MenuData {
+  nowPlayingLabel: string | null
+  isPaused: boolean
+  groups: MenuEntry[]
+  playlists: MenuEntry[]
+  segments: MenuEntry[]
+}
 
 interface NowPlayingEventMap {
   command: [NowPlayingCommand]
@@ -63,9 +80,9 @@ export class NowPlayingManager extends EventEmitter {
           const trimmed = line.trim()
           if (!trimmed) continue
           try {
-            const msg = JSON.parse(trimmed) as { type: string; name: string }
+            const msg = JSON.parse(trimmed) as Record<string, string>
             if (msg.type === 'command' && msg.name) {
-              this.emit('command', msg.name as NowPlayingCommand)
+              this.emit('command', msg as unknown as NowPlayingCommand)
             }
           } catch {
             // Ignore malformed output
@@ -96,6 +113,10 @@ export class NowPlayingManager extends EventEmitter {
 
   updatePlayback(state: 'playing' | 'paused'): void {
     this.send({ type: 'updatePlayback', state })
+  }
+
+  updateMenu(data: MenuData): void {
+    this.send({ type: 'updateMenu', ...data })
   }
 
   async stop(): Promise<void> {

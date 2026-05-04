@@ -2,6 +2,44 @@ import Foundation
 import AppKit
 import MediaPlayer
 
+// MARK: - Command output helper
+
+func sendCommand(_ name: String, extra: [String: String] = [:]) {
+    var dict: [String: Any] = ["type": "command", "name": name]
+    for (k, v) in extra { dict[k] = v }
+    guard let data = try? JSONSerialization.data(withJSONObject: dict),
+          let str = String(data: data, encoding: .utf8) else { return }
+    FileHandle.standardOutput.write((str + "\n").data(using: .utf8)!)
+}
+
+// MARK: - Menu action target
+
+final class MenuActionTarget: NSObject {
+    @objc func togglePlayPause() { sendCommand("togglePlayPause") }
+    @objc func nextTrack()       { sendCommand("nextTrack") }
+    @objc func advance()         { sendCommand("advance") }
+
+    @objc func jumpToGroup(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        sendCommand("jumpToGroup", extra: ["groupId": id])
+    }
+
+    @objc func jumpToPlaylist(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        sendCommand("jumpToPlaylist", extra: ["playlistId": id])
+    }
+
+    @objc func runSegment(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        sendCommand("runSegment", extra: ["segmentId": id])
+    }
+
+    @objc func quit() {
+        sendCommand("quit")
+        exit(0)
+    }
+}
+
 // MARK: - JSON message types
 
 struct UpdateTrackMessage: Decodable {
@@ -9,7 +47,7 @@ struct UpdateTrackMessage: Decodable {
     let title: String
     let artist: String
     let album: String
-    let duration: Double        // seconds
+    let duration: Double
     let artworkUrl: String?
 }
 
@@ -18,49 +56,151 @@ struct UpdatePlaybackMessage: Decodable {
     let state: String           // "playing" | "paused"
 }
 
-// MARK: - Now Playing manager
+struct MenuEntry: Decodable {
+    let id: String
+    let name: String
+}
+
+struct UpdateMenuMessage: Decodable {
+    let type: String
+    let nowPlayingLabel: String?
+    let isPaused: Bool
+    let groups: [MenuEntry]
+    let playlists: [MenuEntry]
+    let segments: [MenuEntry]
+}
+
+// MARK: - Menu bar controller
+
+final class MenuBarController {
+    private var statusItem: NSStatusItem?
+    private let actionTarget = MenuActionTarget()
+
+    func setup() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem?.button {
+            let image = NSImage(systemSymbolName: "music.note", accessibilityDescription: "AI Radio Station")
+            image?.isTemplate = true
+            button.image = image
+        }
+        buildMenu(nowPlayingLabel: nil, isPaused: false, groups: [], playlists: [], segments: [])
+    }
+
+    func update(_ msg: UpdateMenuMessage) {
+        buildMenu(
+            nowPlayingLabel: msg.nowPlayingLabel,
+            isPaused: msg.isPaused,
+            groups: msg.groups,
+            playlists: msg.playlists,
+            segments: msg.segments
+        )
+    }
+
+    private func buildMenu(
+        nowPlayingLabel: String?,
+        isPaused: Bool,
+        groups: [MenuEntry],
+        playlists: [MenuEntry],
+        segments: [MenuEntry]
+    ) {
+        let menu = NSMenu()
+        let t = actionTarget
+
+        if let label = nowPlayingLabel {
+            let labelItem = NSMenuItem(title: label, action: nil, keyEquivalent: "")
+            labelItem.isEnabled = false
+            menu.addItem(labelItem)
+            menu.addItem(.separator())
+        }
+
+        menu.addItem(makeItem(isPaused ? "Resume" : "Pause", #selector(MenuActionTarget.togglePlayPause), t))
+        menu.addItem(makeItem("Skip Song",     #selector(MenuActionTarget.nextTrack), t))
+        menu.addItem(makeItem("DJ Transition", #selector(MenuActionTarget.advance),   t))
+
+        if !groups.isEmpty {
+            menu.addItem(.separator())
+            let sub = NSMenu()
+            for g in groups {
+                let i = makeItem(g.name, #selector(MenuActionTarget.jumpToGroup(_:)), t)
+                i.representedObject = g.id
+                sub.addItem(i)
+            }
+            menu.addItem(makeSubmenuItem("Switch Group", sub))
+        }
+
+        if groups.isEmpty && !playlists.isEmpty {
+            menu.addItem(.separator())
+            let sub = NSMenu()
+            for p in playlists {
+                let i = makeItem(p.name, #selector(MenuActionTarget.jumpToPlaylist(_:)), t)
+                i.representedObject = p.id
+                sub.addItem(i)
+            }
+            menu.addItem(makeSubmenuItem("Switch Playlist", sub))
+        }
+
+        if !segments.isEmpty {
+            menu.addItem(.separator())
+            let sub = NSMenu()
+            for s in segments {
+                let i = makeItem(s.name, #selector(MenuActionTarget.runSegment(_:)), t)
+                i.representedObject = s.id
+                sub.addItem(i)
+            }
+            menu.addItem(makeSubmenuItem("Run Segment", sub))
+        }
+
+        menu.addItem(.separator())
+        let quitItem = makeItem("Quit", #selector(MenuActionTarget.quit), t)
+        quitItem.keyEquivalent = "q"
+        menu.addItem(quitItem)
+
+        statusItem?.menu = menu
+    }
+
+    private func makeItem(_ title: String, _ action: Selector, _ target: AnyObject) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        i.target = target
+        return i
+    }
+
+    private func makeSubmenuItem(_ title: String, _ submenu: NSMenu) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        i.submenu = submenu
+        return i
+    }
+}
+
+// MARK: - Now Playing controller
 
 final class NowPlayingController {
     private let center = MPNowPlayingInfoCenter.default()
     private let commandCenter = MPRemoteCommandCenter.shared()
 
-    // Cached artwork so we don't re-download on every playback update
     private var cachedArtworkUrl: String?
     private var cachedArtwork: MPMediaItemArtwork?
 
     func setup() {
-        // Register remote command handlers
         commandCenter.togglePlayPauseCommand.isEnabled = true
-        commandCenter.togglePlayPauseCommand.addTarget { [weak self] _ in
-            self?.writeCommand("togglePlayPause")
-            return .success
+        commandCenter.togglePlayPauseCommand.addTarget { _ in
+            sendCommand("togglePlayPause"); return .success
         }
-
         commandCenter.playCommand.isEnabled = true
-        commandCenter.playCommand.addTarget { [weak self] _ in
-            self?.writeCommand("togglePlayPause")
-            return .success
+        commandCenter.playCommand.addTarget { _ in
+            sendCommand("togglePlayPause"); return .success
         }
-
         commandCenter.pauseCommand.isEnabled = true
-        commandCenter.pauseCommand.addTarget { [weak self] _ in
-            self?.writeCommand("togglePlayPause")
-            return .success
+        commandCenter.pauseCommand.addTarget { _ in
+            sendCommand("togglePlayPause"); return .success
         }
-
         commandCenter.nextTrackCommand.isEnabled = true
-        commandCenter.nextTrackCommand.addTarget { [weak self] _ in
-            self?.writeCommand("nextTrack")
-            return .success
+        commandCenter.nextTrackCommand.addTarget { _ in
+            sendCommand("nextTrack"); return .success
         }
-
         commandCenter.previousTrackCommand.isEnabled = true
-        commandCenter.previousTrackCommand.addTarget { [weak self] _ in
-            self?.writeCommand("previousTrack")
-            return .success
+        commandCenter.previousTrackCommand.addTarget { _ in
+            sendCommand("previousTrack"); return .success
         }
-
-        // Disable commands that don't apply
         commandCenter.seekBackwardCommand.isEnabled = false
         commandCenter.seekForwardCommand.isEnabled = false
         commandCenter.skipBackwardCommand.isEnabled = false
@@ -79,13 +219,11 @@ final class NowPlayingController {
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
 
-        // Use cached artwork if URL hasn't changed
         if let url = msg.artworkUrl, url == cachedArtworkUrl, let artwork = cachedArtwork {
             info[MPMediaItemPropertyArtwork] = artwork
             center.nowPlayingInfo = info
             center.playbackState = .playing
         } else if let urlStr = msg.artworkUrl, let url = URL(string: urlStr) {
-            // Download artwork asynchronously, then update info center
             center.nowPlayingInfo = info
             center.playbackState = .playing
             downloadArtwork(url: url) { [weak self] artwork in
@@ -123,15 +261,6 @@ final class NowPlayingController {
         center.playbackState = .unknown
     }
 
-    // MARK: - Helpers
-
-    private func writeCommand(_ name: String) {
-        let line = "{\"type\":\"command\",\"name\":\"\(name)\"}\n"
-        if let data = line.data(using: .utf8) {
-            FileHandle.standardOutput.write(data)
-        }
-    }
-
     private func downloadArtwork(url: URL, completion: @escaping (MPMediaItemArtwork?) -> Void) {
         URLSession.shared.dataTask(with: url) { data, _, _ in
             guard let data, let image = NSImage(data: data) else {
@@ -146,47 +275,54 @@ final class NowPlayingController {
 
 // MARK: - stdin reader
 
-func readStdin(controller: NowPlayingController) {
+func readStdin(menuBar: MenuBarController, nowPlaying: NowPlayingController) {
     let decoder = JSONDecoder()
     while let line = readLine(strippingNewline: true) {
         guard !line.isEmpty else { continue }
         guard let data = line.data(using: .utf8) else { continue }
 
-        // Peek at "type" field to dispatch
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type_ = obj["type"] as? String else { continue }
 
         switch type_ {
         case "updateTrack":
             if let msg = try? decoder.decode(UpdateTrackMessage.self, from: data) {
-                DispatchQueue.main.async { controller.updateTrack(msg) }
+                DispatchQueue.main.async { nowPlaying.updateTrack(msg) }
             }
         case "updatePlayback":
             if let msg = try? decoder.decode(UpdatePlaybackMessage.self, from: data) {
-                DispatchQueue.main.async { controller.updatePlayback(msg) }
+                DispatchQueue.main.async { nowPlaying.updatePlayback(msg) }
+            }
+        case "updateMenu":
+            if let msg = try? decoder.decode(UpdateMenuMessage.self, from: data) {
+                DispatchQueue.main.async { menuBar.update(msg) }
             }
         case "exit":
             DispatchQueue.main.async {
-                controller.clear()
+                nowPlaying.clear()
                 exit(0)
             }
         default:
             break
         }
     }
-    // stdin closed — clean up and exit
     DispatchQueue.main.async {
-        controller.clear()
+        nowPlaying.clear()
         exit(0)
     }
 }
 
 // MARK: - Entry point
 
-let controller = NowPlayingController()
-controller.setup()
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
 
-// Read stdin on a background thread so the main RunLoop stays free for AppKit/MediaPlayer
-Thread.detachNewThread { readStdin(controller: controller) }
+let menuBar = MenuBarController()
+menuBar.setup()
 
-RunLoop.main.run()
+let nowPlaying = NowPlayingController()
+nowPlaying.setup()
+
+Thread.detachNewThread { readStdin(menuBar: menuBar, nowPlaying: nowPlaying) }
+
+app.run()
