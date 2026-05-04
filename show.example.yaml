@@ -15,6 +15,10 @@ show:
   # When set, no external Spotify app is needed — audio plays directly on this machine.
   connect_device_name: "AI Radio Station"
 
+  # When true, any external pause detected via polling (e.g. pausing in the Spotify app)
+  # is ignored and playback is automatically resumed. Useful for unattended setups.
+  # ignore_external_pause: true
+
   # How to handle music during timed (interval_minutes) segments:
   #   duck  — fade music to duck_volume%, play TTS on top, fade back up (requires librespot)
   #   pause — pause Spotify, play TTS, resume (works without librespot)

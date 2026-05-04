@@ -41,6 +41,7 @@ export interface ShowConfig {
     connect_device_name?: string
     segment_audio?: 'duck' | 'pause'
     duck_volume?: number
+    ignore_external_pause?: boolean
   }
   ai: {
     provider: string

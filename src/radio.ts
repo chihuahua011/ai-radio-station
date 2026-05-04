@@ -516,11 +516,37 @@ export class RadioStation {
 
           if (this.lastKnownIsPlaying) {
             // Was playing → now stopped externally (Spotify app pause / track end race)
-            console.log(chalk.dim('[Poll] Paused from Spotify app'))
-            this.isUserPaused = true
-            this.lastKnownIsPlaying = false
-            if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
-            if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+            if (this.config.show.ignore_external_pause) {
+              console.log(chalk.dim('[Poll] Paused from Spotify app — auto-resuming'))
+              this.isPlayingSegment = true
+              try {
+                await this.spotify.resume(this.targetDeviceId)
+                await new Promise(r => setTimeout(r, 1000))
+                const resumed = await this.spotify.getPlaybackState()
+                if (resumed?.is_playing) {
+                  this.lastKnownIsPlaying = true
+                  const remaining = (resumed.item as { duration_ms: number } | null)?.duration_ms
+                    ? (resumed.item as { duration_ms: number }).duration_ms - (resumed.progress_ms ?? 0)
+                    : this.currentTrack?.duration_ms ?? 0
+                  this.setTrackEndTimer(remaining)
+                } else if (this.currentTrack) {
+                  // Resume didn't work — restart the track from the beginning
+                  await this.spotify.play(this.currentTrack.uri, this.targetDeviceId)
+                  this.lastKnownIsPlaying = true
+                  this.setTrackEndTimer(this.currentTrack.duration_ms)
+                }
+              } catch {
+                // Non-fatal — next poll cycle will retry
+              } finally {
+                this.isPlayingSegment = false
+              }
+            } else {
+              console.log(chalk.dim('[Poll] Paused from Spotify app'))
+              this.isUserPaused = true
+              this.lastKnownIsPlaying = false
+              if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+              if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+            }
           }
           return
         }
