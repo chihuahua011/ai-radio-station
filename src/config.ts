@@ -7,6 +7,15 @@ export type SegmentTrigger =
   | 'before_song'
   | 'after_song'
   | 'interval_minutes'
+  | 'group_transition'
+
+export interface PlaylistGroup {
+  id: string
+  name: string
+  playlists: Array<{ id: string; name: string }>
+  transition_after_songs?: number
+  transition_after_minutes?: number
+}
 
 export interface McpServerConfig {
   name: string
@@ -52,7 +61,8 @@ export interface ShowConfig {
     model_id: string
   }
   spotify: {
-    playlists: Array<{ id: string; name: string }>
+    playlists?: Array<{ id: string; name: string }>
+    groups?: PlaylistGroup[]
     device?: string
   }
   mcp?: {
@@ -82,6 +92,8 @@ export interface SegmentContext {
   nextTrack: Track | null
   timeOfDay: string
   recentSegments: Array<{ id: string; text: string }>
+  currentGroup?: { id: string; name: string }
+  nextGroup?: { id: string; name: string }
 }
 
 const VALID_TRIGGERS: SegmentTrigger[] = [
@@ -90,6 +102,7 @@ const VALID_TRIGGERS: SegmentTrigger[] = [
   'before_song',
   'after_song',
   'interval_minutes',
+  'group_transition',
 ]
 
 export function loadConfig(configPath: string): ShowConfig {
@@ -128,12 +141,30 @@ export function loadConfig(configPath: string): ShowConfig {
 
   assertField(cfg, 'spotify', 'object')
   const spotify = cfg.spotify as Record<string, unknown>
-  if (!Array.isArray(spotify.playlists) || spotify.playlists.length === 0) {
-    throw new Error('Config error: spotify.playlists must be a non-empty array')
+  const hasGroups = Array.isArray(spotify.groups) && (spotify.groups as unknown[]).length > 0
+  const hasPlaylists = Array.isArray(spotify.playlists) && (spotify.playlists as unknown[]).length > 0
+  if (!hasGroups && !hasPlaylists) {
+    throw new Error('Config error: spotify must have either playlists or groups configured')
   }
-  for (const pl of spotify.playlists) {
-    if (!pl.id || typeof pl.id !== 'string') {
-      throw new Error('Config error: each spotify playlist must have an id string')
+  if (hasPlaylists) {
+    for (const pl of spotify.playlists as Array<Record<string, unknown>>) {
+      if (!pl.id || typeof pl.id !== 'string') {
+        throw new Error('Config error: each spotify playlist must have an id string')
+      }
+    }
+  }
+  if (hasGroups) {
+    for (const group of spotify.groups as Array<Record<string, unknown>>) {
+      if (!group.id || typeof group.id !== 'string') throw new Error('Config error: each spotify group must have an id string')
+      if (!group.name || typeof group.name !== 'string') throw new Error('Config error: each spotify group must have a name string')
+      if (!Array.isArray(group.playlists) || (group.playlists as unknown[]).length === 0) {
+        throw new Error(`Config error: group "${group.id}" must have a non-empty playlists array`)
+      }
+      for (const pl of group.playlists as Array<Record<string, unknown>>) {
+        if (!pl.id || typeof pl.id !== 'string') {
+          throw new Error(`Config error: each playlist in group "${group.id}" must have an id string`)
+        }
+      }
     }
   }
 
@@ -212,6 +243,10 @@ export function renderTemplate(template: string, context: SegmentContext, extras
     'next.name': context.nextTrack?.name ?? 'an upcoming track',
     'next.artist': context.nextTrack?.artist ?? '',
     time: context.timeOfDay,
+    'group.name': context.currentGroup?.name ?? '',
+    'group.id': context.currentGroup?.id ?? '',
+    'group.next_name': context.nextGroup?.name ?? '',
+    'group.next_id': context.nextGroup?.id ?? '',
     ...(extras ? Object.fromEntries(Object.entries(extras).map(([k, v]) => [k, String(v)])) : {}),
   }
 

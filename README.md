@@ -43,7 +43,11 @@ The built-in weather tool fetches real-time conditions for any location using th
 
 Configure any RSS feed (BBC, Tagesschau, or your own) and the host will summarise the latest headlines in a conversational way — no verbatim reading, just the vibe of a real news break.
 
-### 🎚️ Audio Ducking
+### 📂 Genre Blocks & Group Rotation
+
+Group your playlists by genre or mood and have the station rotate through them one block at a time. Each group plays for a configured duration or number of songs, then the host delivers a narrated transition into the next genre. Groups play in random order and loop indefinitely.
+
+### 🎛️ Audio Ducking
 
 When the host speaks over music, the volume fades down automatically and fades back up when the segment ends — exactly like a real radio broadcast. Requires the librespot Spotify Connect device; falls back to pause/resume without it.
 
@@ -58,6 +62,7 @@ Control when and how often the host speaks with a simple trigger system:
 | `before_song` | Fires before a new track plays (with song name & artist) |
 | `after_song` | Fires after a track ends |
 | `interval_minutes` | Fires on a repeating timer (e.g. every 30 minutes) |
+| `group_transition` | Fires between genre/group blocks (with `{{group.name}}` and `{{group.next_name}}`) |
 
 ### 🌍 Multi-language Support
 
@@ -188,9 +193,26 @@ elevenlabs:
   model_id: "eleven_turbo_v2_5"
 
 spotify:
+  # Flat playlist mode
   playlists:
     - id: "..."
       name: "My Playlist"
+
+  # Or group playlists by genre/mood for block rotation
+  groups:
+    - id: country
+      name: Country Roads
+      transition_after_minutes: 20   # switch after 20 minutes …
+      transition_after_songs: 8      # … or after 8 songs (whichever fires first)
+      playlists:
+        - id: "..."
+          name: "Dirt Roads"
+    - id: pop
+      name: Pop Hits
+      transition_after_minutes: 15
+      playlists:
+        - id: "..."
+          name: "Top Pop"
 
 segments:
   - id: "intro"
@@ -208,6 +230,7 @@ segments:
 | `before_song` | Fires before a new song starts (has access to `{{track.name}}` and `{{track.artist}}`) |
 | `after_song` | Fires after a song ends (has access to `{{track.name}}` and `{{track.artist}}`) |
 | `interval_minutes` | Fires at regular time intervals (e.g. every 30 minutes, has access to `{{time}}`) |
+| `group_transition` | Fires between genre/group blocks when using `spotify.groups` (has access to `{{group.name}}` and `{{group.next_name}}`) |
 
 ### Segment Intervals
 
@@ -288,8 +311,9 @@ Prompts support template variables that are resolved at runtime:
 | Variable | Available in |
 |---|---|
 | `{{show.name}}`, `{{host}}`, `{{tone}}` | All triggers |
-| `{{track.name}}`, `{{track.artist}}` | `before_song`, `after_song` |
+| `{{track.name}}`, `{{track.artist}}` | `before_song`, `after_song`, `group_transition` |
 | `{{time}}` | `interval_minutes` |
+| `{{group.name}}`, `{{group.next_name}}` | `group_transition` |
 | `{{weather.*}}` | Segments with `tools: [weather]` |
 | `{{news.source}}`, `{{news.headlines}}` | Segments with `tools: [news]` |
 | `{{mcp.<server>.<tool>}}` | Segments with an MCP tool entry |

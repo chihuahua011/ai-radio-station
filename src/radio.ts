@@ -1,5 +1,5 @@
 import chalk from 'chalk'
-import type { ShowConfig, SegmentConfig, SegmentContext, SegmentTrigger, Track } from './config.js'
+import type { ShowConfig, SegmentConfig, SegmentContext, SegmentTrigger, Track, PlaylistGroup } from './config.js'
 import { renderTemplate, getTimeOfDay } from './config.js'
 import { SpotifyClient } from './clients/spotify.js'
 import { ElevenLabsClient } from './clients/elevenlabs.js'
@@ -37,6 +37,19 @@ export class RadioStation {
   private nextTrack: Track | null = null
   private songCount = 0
   private currentVolume = 80
+
+  // Group mode state
+  private groupOrder: number[] = []
+  private groupOrderCursor = 0
+  private activeGroupIndex = 0
+  private groupSongCount = 0
+  private groupStartTime = 0
+  private pendingGroupTransition = false
+  private groupTransitionTimer: ReturnType<typeof setTimeout> | null = null
+  // Overrides used only during group_transition narration so {{group.name}} / {{group.next_name}}
+  // resolve to the correct outgoing / incoming group names.
+  private groupTransitionFrom?: { id: string; name: string }
+  private groupTransitionTo?: { id: string; name: string }
 
   private segmentHistory: Array<{ id: string; text: string }> = []
   private preGeneratedSegments = new Map<string, PreGenEntry>()
@@ -207,8 +220,25 @@ export class RadioStation {
   // ─── Initialisation ────────────────────────────────────────────────────────
 
   private async initQueue(): Promise<void> {
+    if (this.isGroupMode()) {
+      const groups = this.config.spotify.groups!
+      this.groupOrder = shuffle(Array.from({ length: groups.length }, (_, i) => i))
+      this.groupOrderCursor = 0
+      this.activeGroupIndex = this.groupOrder[0]
+      this.groupSongCount = 0
+      this.groupStartTime = Date.now()
+      const group = this.getActiveGroup()
+      const tracks = await this.fetchGroupTracks(group)
+      if (tracks.length === 0) {
+        throw new Error(`No tracks loaded from group "${group.name}". Check your playlist IDs.`)
+      }
+      this.trackQueue = tracks
+      console.log(chalk.green(`Loaded ${tracks.length} tracks · Group "${group.name}" (${groups.length} group(s) configured)`))
+      this.scheduleGroupTransitionTimer(group)
+      return
+    }
     const allTracks: Track[] = []
-    for (const playlist of this.config.spotify.playlists) {
+    for (const playlist of this.config.spotify.playlists ?? []) {
       console.log(chalk.dim(`Loading playlist: ${playlist.name || playlist.id}...`))
       try {
         const tracks = await this.spotify.getPlaylistTracks(playlist.id)
@@ -221,13 +251,30 @@ export class RadioStation {
       throw new Error('No tracks loaded from any playlist. Check your Spotify playlist IDs.')
     }
     this.trackQueue = shuffle(allTracks)
-    console.log(chalk.green(`Loaded ${this.trackQueue.length} tracks from ${this.config.spotify.playlists.length} playlist(s)`))
+    console.log(chalk.green(`Loaded ${this.trackQueue.length} tracks from ${(this.config.spotify.playlists ?? []).length} playlist(s)`))
   }
 
   // ─── Song transitions ──────────────────────────────────────────────────────
 
   private async startNextSong(opts: { skipBeforeSongIfNotReady?: boolean } = {}): Promise<void> {
     if (!this.isRunning) return
+
+    // Group transition: load the new group's queue first so {{track.name}} / {{track.artist}}
+    // in the narration refer to the first upcoming track of the incoming group.
+    if (this.isGroupMode() && this.pendingGroupTransition) {
+      const outgoing = { id: this.getActiveGroup().id, name: this.getActiveGroup().name }
+      await this.switchToNextGroup()
+      this.pendingGroupTransition = false
+      // Peek at the new group's first two tracks so context is correct during narration
+      this.currentTrack = this.trackQueue[0] ?? null
+      this.nextTrack = this.trackQueue[1] ?? null
+      // Set context overrides so {{group.name}} = outgoing, {{group.next_name}} = incoming
+      this.groupTransitionFrom = outgoing
+      this.groupTransitionTo = { id: this.getActiveGroup().id, name: this.getActiveGroup().name }
+      await this.handleTrigger('group_transition')
+      this.groupTransitionFrom = undefined
+      this.groupTransitionTo = undefined
+    }
 
     if (this.trackQueue.length < 2) {
       this.trackQueue.push(...await this.refillQueue())
@@ -265,6 +312,15 @@ export class RadioStation {
     }
 
     this.songCount++
+
+    // Group song count tracking and song-count-based transition threshold
+    if (this.isGroupMode()) {
+      this.groupSongCount++
+      const group = this.getActiveGroup()
+      if (!this.pendingGroupTransition && group.transition_after_songs != null && this.groupSongCount >= group.transition_after_songs) {
+        this.pendingGroupTransition = true
+      }
+    }
 
     // Wait for Spotify to confirm playback started (up to ~5 s in 1.25 s steps).
     // This keeps isPlayingSegment = true until we're sure, preventing the poll from
@@ -615,6 +671,8 @@ export class RadioStation {
       nextTrack: this.nextTrack,
       timeOfDay: getTimeOfDay(),
       recentSegments: [...this.segmentHistory],
+      currentGroup: this.isGroupMode() ? (this.groupTransitionFrom ?? { id: this.getActiveGroup().id, name: this.getActiveGroup().name }) : undefined,
+      nextGroup: this.isGroupMode() ? (this.groupTransitionTo ?? this.peekNextGroup()) : undefined,
     }
   }
 
@@ -658,19 +716,84 @@ export class RadioStation {
     if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
     if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
     if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null }
+    if (this.groupTransitionTimer) { clearTimeout(this.groupTransitionTimer); this.groupTransitionTimer = null }
     for (const t of this.intervalTimers) clearInterval(t)
     this.intervalTimers = []
   }
 
   private async refillQueue(): Promise<Track[]> {
+    if (this.isGroupMode()) {
+      return this.fetchGroupTracks(this.getActiveGroup())
+    }
     const allTracks: Track[] = []
-    for (const playlist of this.config.spotify.playlists) {
+    for (const playlist of this.config.spotify.playlists ?? []) {
       try {
         const tracks = await this.spotify.getPlaylistTracks(playlist.id)
         allTracks.push(...tracks)
       } catch {}
     }
     return shuffle(allTracks)
+  }
+
+  // ─── Group mode helpers ────────────────────────────────────────────────────
+
+  private isGroupMode(): boolean {
+    return !!(this.config.spotify.groups?.length)
+  }
+
+  private getActiveGroup(): PlaylistGroup {
+    return this.config.spotify.groups![this.activeGroupIndex]
+  }
+
+  private peekNextGroup(): { id: string; name: string } | undefined {
+    const groups = this.config.spotify.groups
+    if (!groups?.length) return undefined
+    const nextCursor = (this.groupOrderCursor + 1) % groups.length
+    const g = groups[this.groupOrder[nextCursor]]
+    return { id: g.id, name: g.name }
+  }
+
+  private async fetchGroupTracks(group: PlaylistGroup): Promise<Track[]> {
+    const allTracks: Track[] = []
+    for (const playlist of group.playlists) {
+      console.log(chalk.dim(`Loading playlist: ${playlist.name || playlist.id} (${group.name})...`))
+      try {
+        const tracks = await this.spotify.getPlaylistTracks(playlist.id)
+        allTracks.push(...tracks)
+      } catch (err) {
+        console.error(chalk.yellow(`Failed to load playlist ${playlist.id}:`), (err as Error).message)
+      }
+    }
+    return shuffle(allTracks)
+  }
+
+  private async switchToNextGroup(): Promise<void> {
+    if (this.groupTransitionTimer) { clearTimeout(this.groupTransitionTimer); this.groupTransitionTimer = null }
+    // Discard pre-generated segments — they were for the old group's tracks
+    this.discardPreGenerated()
+    this.groupOrderCursor++
+    if (this.groupOrderCursor >= this.groupOrder.length) {
+      // All groups played — re-shuffle and loop from the beginning
+      this.groupOrder = shuffle(Array.from({ length: this.groupOrder.length }, (_, i) => i))
+      this.groupOrderCursor = 0
+    }
+    this.activeGroupIndex = this.groupOrder[this.groupOrderCursor]
+    this.groupSongCount = 0
+    this.groupStartTime = Date.now()
+    const group = this.getActiveGroup()
+    console.log(chalk.cyan(`\n\uD83C\uDFB5 Switching to group: ${group.name}`))
+    const tracks = await this.fetchGroupTracks(group)
+    if (tracks.length > 0) this.trackQueue = tracks
+    this.scheduleGroupTransitionTimer(group)
+  }
+
+  private scheduleGroupTransitionTimer(group: PlaylistGroup): void {
+    if (this.groupTransitionTimer) { clearTimeout(this.groupTransitionTimer); this.groupTransitionTimer = null }
+    if (group.transition_after_minutes == null) return
+    const ms = group.transition_after_minutes * 60_000
+    this.groupTransitionTimer = setTimeout(() => {
+      this.pendingGroupTransition = true
+    }, ms)
   }
 
   private keepAlive(): Promise<void> {
@@ -691,7 +814,11 @@ export class RadioStation {
     console.log(chalk.dim(` Hosted by ${show.host} · ${show.tone}`))
     console.log(chalk.dim(` AI: ${ai.provider}/${ai.model}`))
     console.log(chalk.dim(` Device: ${deviceLabel} · Segments: ${mode}`))
-    console.log(chalk.dim(` Playlists: ${spotify.playlists.map(p => p.name || p.id).join(', ')}`))
+    if (spotify.groups?.length) {
+      console.log(chalk.dim(` Groups: ${spotify.groups.map(g => g.name).join(', ')}`))
+    } else {
+      console.log(chalk.dim(` Playlists: ${(spotify.playlists ?? []).map(p => p.name || p.id).join(', ')}`))
+    }
     console.log(chalk.bold.blue('━'.repeat(50)) + '\n')
   }
 }

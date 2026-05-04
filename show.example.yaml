@@ -53,6 +53,34 @@ spotify:
     - id: "0SHCREbo3cUVBiyYKCw5so"
       name: "Upbeat Vibes"
 
+  # Alternative: group playlists by genre/mood and have the station rotate through them.
+  # Groups play in random order. After all groups have played, the order is reshuffled and
+  # loops. A group_transition segment fires between groups (see segments below).
+  # Remove or comment out `playlists` above when using `groups`.
+  #
+  # groups:
+  #   - id: country
+  #     name: Country Music
+  #     transition_after_minutes: 20   # switch after 20 minutes (whichever fires first)
+  #     transition_after_songs: 8      # switch after 8 songs
+  #     playlists:
+  #       - id: "<playlist_id>"
+  #         name: "Classic Country"
+  #       - id: "<playlist_id>"
+  #         name: "Modern Country"
+  #   - id: pop
+  #     name: Pop Hits
+  #     transition_after_minutes: 15
+  #     playlists:
+  #       - id: "<playlist_id>"
+  #         name: "Top Pop"
+  #   - id: rock
+  #     name: Rock Classics
+  #     transition_after_songs: 6
+  #     playlists:
+  #       - id: "<playlist_id>"
+  #         name: "Rock Anthems"
+
   # Optional: target a specific Spotify Connect device (use --list-devices to find)
   # device: "My Speaker"
 
@@ -133,6 +161,15 @@ segments:
       Wrap up {{show.name}} with a warm outro. Thank the listeners for tuning in,
       say goodbye as {{host}}, and leave them with something memorable.
       Keep it under 8 seconds.
+
+  # Genre/group transition — fires between groups when using spotify.groups.
+  # {{group.name}} is the group we're leaving; {{group.next_name}} is the one coming up.
+  # - id: "genre_switch"
+  #   trigger: "group_transition"
+  #   prompt: >
+  #     You just wrapped up the {{group.name}} block. Now smoothly transition into
+  #     {{group.next_name}} — get listeners excited for the vibe shift ahead.
+  #     Keep it natural and under 10 seconds.
 
   # Example: MCP server tool usage.
   # Calls the "get_headlines" tool on the "my-server" MCP server and injects the result
