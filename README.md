@@ -104,9 +104,9 @@ Control playback from the terminal while the show runs:
 
 ## Demo
 
-See it in action with this quick demo of a show running with a mix of segments, including song intros, weather updates, and genre transitions:
+See the project in action with this quick demo of a show running with a mix of segments, including song intros, weather updates, and genre transitions (sound on 🔊):
 
-<video src=".github/screenrecording.mp4" controls autoplay loop muted style="max-width: 100%; border-radius: 8px;"></video>
+https://github.com/user-attachments/assets/d513481f-a090-4487-bf1d-426f48721db5
 
 In the demo the segments were triggered manually via the interactive controls for demonstration purposes, but in a real show you'd rely on the automatic triggers (e.g. `before_song`, `interval_minutes`, etc.) to schedule everything.
 
