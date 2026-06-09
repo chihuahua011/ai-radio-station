@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="#demo"><strong>Demo</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#setup"><strong>Setup</strong></a> ·
   <a href="#running"><strong>Usage</strong></a> ·
@@ -16,6 +17,8 @@
 </p>
 
 <br/>
+
+[![AI Radio Station Screenshot](.github/screenshot.png)](#demo)
 
 AI Radio Station turns your Spotify playlists into a real radio experience. An AI host introduces songs, delivers weather and news updates, and keeps the energy going between tracks — all spoken aloud by a natural-sounding voice. Fully configurable via a single YAML file.
 
@@ -98,6 +101,14 @@ Control playback from the terminal while the show runs:
 | `Ctrl+C` | Stop the show |
 
 ---
+
+## Demo
+
+See it in action with this quick demo of a show running with a mix of segments, including song intros, weather updates, and genre transitions:
+
+<video src=".github/screenrecording.mp4" controls autoplay loop muted style="max-width: 100%; border-radius: 8px;"></video>
+
+In the demo the segments were triggered manually via the interactive controls for demonstration purposes, but in a real show you'd rely on the automatic triggers (e.g. `before_song`, `interval_minutes`, etc.) to schedule everything.
 
 ## Prerequisites
 
