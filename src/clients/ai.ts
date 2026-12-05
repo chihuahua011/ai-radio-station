@@ -93,12 +93,12 @@ function buildContextBlock(context: SegmentContext): string {
 
   if (context.currentTrack) {
     lines.push(
-      `Current track: "${context.currentTrack.name}" by ${context.currentTrack.artist} (from ${context.currentTrack.album})`
+      `${context.trackIsUpcoming ? 'Upcoming track (about to play, not heard yet)' : 'Current track'}: "${context.currentTrack.name}" by ${context.currentTrack.artist} (from ${context.currentTrack.album})`
     )
   }
 
   if (context.nextTrack) {
-    lines.push(`Next track: "${context.nextTrack.name}" by ${context.nextTrack.artist}`)
+    lines.push(`${context.trackIsUpcoming ? 'Track after that (do not announce yet)' : 'Next track'}: "${context.nextTrack.name}" by ${context.nextTrack.artist}`)
   }
 
   if (context.recentSegments.length > 0) {

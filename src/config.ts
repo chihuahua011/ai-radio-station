@@ -95,6 +95,8 @@ export interface SegmentContext {
   }
   currentTrack: Track | null
   nextTrack: Track | null
+  /** True for before_song: currentTrack has not started playing yet */
+  trackIsUpcoming?: boolean
   timeOfDay: string
   recentSegments: Array<{ id: string; text: string }>
   currentGroup?: { id: string; name: string }

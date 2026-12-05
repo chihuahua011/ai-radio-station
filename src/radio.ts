@@ -31,6 +31,7 @@ export interface RadioEventMap {
 interface PreGenEntry {
   text: string
   audioPath: string
+  trackId: string | undefined // the track this audio was written about
 }
 
 export class RadioStation extends EventEmitter {
@@ -85,6 +86,7 @@ export class RadioStation extends EventEmitter {
   private segmentHistory: Array<{ id: string; text: string }> = []
   private preGeneratedSegments = new Map<string, PreGenEntry>()
   private justDidGroupTransition = false
+  private pendingIntervalSegments: SegmentConfig[] = [] // timed segments waiting for a free moment
   private isPauseToggling = false
 
   private trackEndTimer: ReturnType<typeof setTimeout> | null = null
@@ -162,6 +164,7 @@ export class RadioStation extends EventEmitter {
     this.isRunning = false
 
     this.clearTimers()
+    this.pendingIntervalSegments = []
     this.discardPreGenerated()
 
     // Pause Spotify first so music stops immediately even if show_end is slow
@@ -577,19 +580,12 @@ export class RadioStation extends EventEmitter {
   private async preGenerateNextTransition(): Promise<void> {
     if (!this.isRunning || this.isPlayingSegment) return
 
-    const afterSong = this.config.segments.filter(s =>
-      s.trigger === 'after_song' && this.shouldFireSegment(s)
-    )
-
-    // before_song fires for songCount + 1 (the next song)
-    const nextSongCount = this.songCount + 1
-    const beforeSong = this.config.segments.filter(s =>
-      s.trigger === 'before_song' &&
-      nextSongCount % (s.interval ?? 1) === 0
-    )
-
-    const toPreGen = [...afterSong, ...beforeSong].filter(s =>
-      !this.preGeneratedSegments.has(s.id)
+    // songCount does not change between now and the transition, so use the same
+    // rule that decides what actually plays there.
+    const toPreGen = this.config.segments.filter(s =>
+      (s.trigger === 'after_song' || s.trigger === 'before_song') &&
+      this.shouldFireSegment(s) &&
+      !this.hasFreshPreGen(s, this.preGenTargetId(s.trigger))
     )
     if (toPreGen.length === 0) return
 
@@ -599,6 +595,7 @@ export class RadioStation extends EventEmitter {
     await Promise.allSettled(toPreGen.map(async segment => {
       try {
         const context = this.buildPreGenContext(segment.trigger)
+        const trackId = this.preGenTargetId(segment.trigger)
         const toolData = await runTools(segment.tools, this.config.show, this.mcpManager)
         const prompt = renderTemplate(segment.prompt, context, toolData)
         const text = await this.ai.generateSegmentText(prompt, this.config, context)
@@ -607,7 +604,7 @@ export class RadioStation extends EventEmitter {
         const audioPath = await this.synthesize(text)
         if (!audioPath) return
 
-        this.preGeneratedSegments.set(segment.id, { text, audioPath })
+        this.preGeneratedSegments.set(segment.id, { text, audioPath, trackId })
       } catch {
         // Non-fatal — executeSegment will generate on-demand if missing
       }
@@ -617,6 +614,15 @@ export class RadioStation extends EventEmitter {
     if (ready.length > 0) {
       this.log('dim', `[Pre-gen] Ready: ${ready.join(', ')}`)
     }
+  }
+
+  private preGenTargetId(trigger: SegmentTrigger): string | undefined {
+    return trigger === 'before_song' ? this.nextTrack?.id : this.currentTrack?.id
+  }
+
+  private hasFreshPreGen(segment: SegmentConfig, trackId: string | undefined): boolean {
+    const entry = this.preGeneratedSegments.get(segment.id)
+    return !!entry && entry.trackId === trackId
   }
 
   // ─── Segment execution ─────────────────────────────────────────────────────
@@ -634,7 +640,7 @@ export class RadioStation extends EventEmitter {
     const segments = this.config.segments.filter(s => s.trigger === trigger)
     for (const segment of segments) {
       if (!this.shouldFireSegment(segment)) continue
-      if (!this.preGeneratedSegments.has(segment.id)) continue
+      if (!this.hasFreshPreGen(segment, this.currentTrack?.id)) continue
       await this.executeSegment(segment)
     }
   }
@@ -653,8 +659,14 @@ export class RadioStation extends EventEmitter {
   }
 
   private async executeSegment(segment: SegmentConfig): Promise<void> {
-    const preGen = this.preGeneratedSegments.get(segment.id)
+    let preGen = this.preGeneratedSegments.get(segment.id)
     this.preGeneratedSegments.delete(segment.id)
+
+    // Never play audio that was written about a different track
+    if (preGen && preGen.trackId !== this.currentTrack?.id) {
+      await this.elevenlabs.cleanup(preGen.audioPath)
+      preGen = undefined
+    }
 
     let text: string
     let audioPath: string | null
@@ -666,6 +678,7 @@ export class RadioStation extends EventEmitter {
     } else {
       this.emit('segment:start', { id: segment.id })
       const context = this.buildContext()
+      context.trackIsUpcoming = segment.trigger === 'before_song'
       // Apply per-segment host override to context so {{host}} resolves correctly
       if (segment.host) {
         context.show = { ...context.show, host: segment.host }
@@ -715,33 +728,62 @@ export class RadioStation extends EventEmitter {
     const segments = this.config.segments.filter(s => s.trigger === 'interval_minutes')
     for (const segment of segments) {
       const ms = (segment.interval_minutes ?? 20) * 60 * 1000
-      const timer = setInterval(async () => {
-        if (!this.isRunning || this.isPlayingSegment || this.isUserPaused) return
-        this.isPlayingSegment = true
-        try {
-          await this.runIntervalSegment(segment)
-        } catch (err) {
-          this.log('warn', `Interval segment error: ${(err as Error).message}`)
-        } finally {
-          this.isPlayingSegment = false
+      const timer = setInterval(() => {
+        // Queue first, so a busy or paused station delays the segment instead of losing it
+        if (!this.pendingIntervalSegments.includes(segment)) {
+          this.pendingIntervalSegments.push(segment)
         }
+        void this.runPendingIntervalSegments()
       }, ms)
       this.intervalTimers.push(timer)
     }
   }
 
-  private async runIntervalSegment(segment: SegmentConfig): Promise<void> {
-    const mode = this.config.show.segment_audio ?? 'pause'
+  /** Plays every waiting timed segment back to back in a single break. */
+  private async runPendingIntervalSegments(): Promise<void> {
+    if (!this.isRunning || this.isPlayingSegment || this.isUserPaused) return
+    if (this.pendingIntervalSegments.length === 0) return
+    this.isPlayingSegment = true
+
+    // The end-of-track timer must not fire mid-break (it would be ignored and lost)
+    if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+    if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+
+    const duck = this.config.show.segment_audio === 'duck' && this.librespot !== null
     const duckVolume = this.config.show.duck_volume ?? DUCK_VOLUME_DEFAULT
 
-    if (mode === 'duck' && this.librespot) {
-      await this.spotify.fadeVolume(this.currentVolume, duckVolume, FADE_DURATION_MS, this.targetDeviceId)
-      await this.executeSegment(segment)
-      await this.spotify.fadeVolume(duckVolume, this.currentVolume, FADE_DURATION_MS, this.targetDeviceId)
-    } else {
-      await this.spotify.pause(this.targetDeviceId)
-      await this.executeSegment(segment)
-      await this.spotify.resume(this.targetDeviceId)
+    try {
+      if (duck) {
+        await this.spotify.fadeVolume(this.currentVolume, duckVolume, FADE_DURATION_MS, this.targetDeviceId)
+      } else {
+        await this.spotify.pause(this.targetDeviceId)
+      }
+
+      let segment: SegmentConfig | undefined
+      while (this.isRunning && (segment = this.pendingIntervalSegments.shift())) {
+        try {
+          await this.executeSegment(segment)
+        } catch (err) {
+          this.log('warn', `Interval segment error: ${(err as Error).message}`)
+        }
+      }
+
+      if (!this.isRunning) return
+      if (duck) {
+        await this.spotify.fadeVolume(duckVolume, this.currentVolume, FADE_DURATION_MS, this.targetDeviceId)
+      } else {
+        await this.spotify.resume(this.targetDeviceId)
+      }
+    } catch (err) {
+      this.log('warn', `Interval segment error: ${(err as Error).message}`)
+    } finally {
+      // Re-arm the end-of-track timer from where the song actually is
+      const state = this.isRunning ? await this.spotify.getPlaybackState() : null
+      if (this.isRunning && this.currentTrack) {
+        const duration = state?.item?.duration_ms ?? this.currentTrack.duration_ms
+        this.setTrackEndTimer(duration - (state?.progress_ms ?? 0))
+      }
+      this.isPlayingSegment = false
     }
   }
 
@@ -750,6 +792,12 @@ export class RadioStation extends EventEmitter {
   private startPolling(): void {
     this.pollTimer = setInterval(async () => {
       if (!this.isRunning || this.isPlayingSegment) return
+
+      // Catch up on timed segments that came due while the station was busy or paused
+      if (this.pendingIntervalSegments.length > 0 && !this.isUserPaused) {
+        await this.runPendingIntervalSegments()
+        return
+      }
 
       try {
         const state = await this.spotify.getPlaybackState()
@@ -875,6 +923,7 @@ export class RadioStation extends EventEmitter {
         ...base,
         currentTrack: this.nextTrack,
         nextTrack: this.trackQueue[1] ?? null,
+        trackIsUpcoming: true,
       }
     }
     return base // after_song: current track is the one that will have just ended
