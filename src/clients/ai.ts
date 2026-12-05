@@ -32,6 +32,15 @@ export class AIClient {
         this.model = createGoogleGenerativeAI()(this.modelId)
         break
       }
+      case 'deepseek': {
+        const { createOpenAI } = await import('@ai-sdk/openai')
+        const deepseek = createOpenAI({
+          baseURL: 'https://api.deepseek.com',
+          apiKey: process.env.DEEPSEEK_API_KEY,
+        })
+        this.model = deepseek.chat(this.modelId)
+        break
+      }
       default:
         throw new Error(
           `Unknown AI provider "${this.providerName}". Supported: anthropic, openai, google`

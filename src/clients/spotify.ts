@@ -63,20 +63,29 @@ export class SpotifyClient {
 
   async getPlaylistTracks(playlistId: string): Promise<Track[]> {
     return withRetry(async () => {
-      const api = await this.sdk()
+      const token = await getValidToken(this.clientId)
       const tracks: Track[] = []
-      let offset = 0
-      const limit = 50
+      let url: string | null = `https://api.spotify.com/v1/playlists/${playlistId}/items?limit=50`
 
-      while (true) {
-        const page = await api.playlists.getPlaylistItems(playlistId, undefined, undefined, limit, offset)
-        for (const item of page.items) {
-          if (item.track && item.track.type === 'track') {
-            tracks.push(mapTrack(item.track as SpotifyTrack))
+      while (url) {
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) {
+          const body = await res.text()
+          throw new Error(`Spotify API ${res.status}: ${body}`)
+        }
+        const page = (await res.json()) as {
+          items: Array<{ item?: SpotifyTrack; track?: SpotifyTrack }>
+          next: string | null
+        }
+        for (const entry of page.items) {
+          const raw = entry.item ?? entry.track
+          if (raw && raw.type === 'track') {
+            tracks.push(mapTrack(raw))
           }
         }
-        if (!page.next) break
-        offset += limit
+        url = page.next
       }
 
       return tracks
