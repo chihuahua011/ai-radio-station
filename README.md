@@ -382,4 +382,7 @@ The interface is React with TypeScript and Sass, in `desktop/ui/src`. Each compo
 
 On first launch, choose the folder that holds your `show.yaml` and `.env`.
 
+**Settings → Music** switches between one mix and genre blocks. The mode not in use is kept in
+`show.yaml` as `saved_playlists` or `saved_groups`.
+
 **Settings** edits `show.yaml` from the app and applies changes to a running show. The previous version is kept as `show.yaml.bak`.

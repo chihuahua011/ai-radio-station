@@ -65,6 +65,9 @@ export interface ShowConfig {
   spotify: {
     playlists?: Array<{ id: string; name: string }>
     groups?: PlaylistGroup[]
+    // The mode not in use, kept by the settings panel so switching back restores it
+    saved_playlists?: Array<{ id: string; name: string }>
+    saved_groups?: PlaylistGroup[]
     device?: string
     transition_after_minutes?: number
     transition_after_songs?: number

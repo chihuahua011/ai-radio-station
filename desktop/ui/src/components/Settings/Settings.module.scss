@@ -19,5 +19,6 @@
 // Shared by the sections inside the panel
 .playlist { margin-top: 10px; padding: 0 10px 4px; border-left: 3px solid $sign; }
 .note { margin-top: 10px; color: $faded; }
+.warning { margin-top: 10px; color: $amber; }
 .add { margin-top: 10px; }
 .fields .remove { @include quiet-button; display: block; margin-top: 10px; text-decoration: underline; }

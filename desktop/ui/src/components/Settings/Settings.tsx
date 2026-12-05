@@ -92,7 +92,11 @@ export function Settings({ onClose, onSaved }: { onClose: () => void; onSaved: (
           <>
             <Section {...group('Station')}><StationSection show={draft.show} update={update} /></Section>
             <Section {...group('Voice and AI')}><VoiceSection config={draft} update={update} /></Section>
-            <Section {...group('Music')}><MusicSection spotify={draft.spotify} update={update} /></Section>
+            <Section {...group('Music')}><MusicSection
+                spotify={draft.spotify}
+                announced={draft.segments.some(s => s.trigger === 'group_transition')}
+                update={update}
+              /></Section>
             <Section {...group('Segments')}>
               {draft.segments.map((segment, i) => (
                 <SegmentCard

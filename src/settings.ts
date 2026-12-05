@@ -83,7 +83,46 @@ function restoreFormatting(original: string, output: string): string {
   return isDeepStrictEqual(parse(result), parse(output)) ? result : output
 }
 
+/** Blocks need a name, their own id and sensible limits. */
+function checkMusic(spotify: Plain): void {
+  const whole = (value: unknown) => value === undefined || (Number.isInteger(value) && (value as number) >= 1)
+  const limits = (from: Plain, where: string) => {
+    if (!whole(from.transition_after_songs) || !whole(from.transition_after_minutes)) {
+      throw new Error(`${where}: songs and minutes per block must be whole numbers, 1 or more.`)
+    }
+  }
+  limits(spotify, 'Genre blocks')
+  const names = new Set<string>()
+  for (const group of (spotify.groups ?? []) as Plain[]) {
+    const name = String(group.name ?? '').trim()
+    if (!name) throw new Error('Give every genre block a name.')
+    if (names.has(name)) throw new Error(`Two blocks are named "${name}". Give each its own name.`)
+    names.add(name)
+    limits(group, name)
+    const playlists = (group.playlists ?? []) as Plain[]
+    if (!playlists.length || playlists.some(p => !p.id)) {
+      throw new Error(`"${name}" needs at least one playlist, each with a link or ID.`)
+    }
+  }
+}
+
+/** Switching mode renames a list; rename it in place so its comments move with it. */
+function followRenames(doc: Document, settings: Plain): void {
+  const node = doc.get('spotify', true)
+  const next = (settings.spotify ?? {}) as Plain
+  if (!isMap(node)) return
+  for (const name of ['playlists', 'groups']) {
+    for (const [from, to] of [[name, `saved_${name}`], [`saved_${name}`, name]]) {
+      const pair = node.items.find(p => String(isScalar(p.key) ? p.key.value : p.key) === from)
+      if (pair && isScalar(pair.key) && next[from] === undefined && next[to] !== undefined && !node.has(to)) {
+        pair.key.value = to
+      }
+    }
+  }
+}
+
 function check(settings: Plain): void {
+  checkMusic((settings.spotify ?? {}) as Plain)
   const segments = (settings.segments ?? []) as Plain[]
   const ids = new Set<string>()
   for (const s of segments) {
@@ -104,6 +143,7 @@ export function saveSettings(path: string, settings: Plain): void {
   check(settings)
   const original = readFileSync(path, 'utf-8')
   const doc = parseDocument(original)
+  followRenames(doc, settings)
   doc.contents = merge(doc, doc.contents, settings) as typeof doc.contents
   const temp = `${path}.tmp`
   writeFileSync(temp, restoreFormatting(original, doc.toString({ lineWidth: 100 })))

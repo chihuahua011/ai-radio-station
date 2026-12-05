@@ -142,18 +142,18 @@ export class RadioStation extends EventEmitter {
 
   private async applyConfig(next: ShowConfig): Promise<void> {
     const previous = this.config
-    const sources = (c: ShowConfig) => JSON.stringify([c.spotify.playlists, c.spotify.groups?.map(g => [g.id, g.playlists])])
     const activeId = this.isGroupMode() ? this.getActiveGroup().id : undefined
+    // What should be playing under a config: the current block's playlists, or the flat list
+    const playlistsFor = (c: ShowConfig) => c.spotify.groups?.length
+      ? (c.spotify.groups.find(g => g.id === activeId) ?? c.spotify.groups[0]).playlists
+      : c.spotify.playlists ?? []
+    const sources = (c: ShowConfig) => JSON.stringify([Boolean(c.spotify.groups?.length), playlistsFor(c).map(p => p.id)])
 
     // Load new music first, while the show carries on with the old settings
     let tracks: Track[] | null = null
     if (sources(previous) !== sources(next)) {
-      const groups = next.spotify.groups
-      const playlists = groups?.length
-        ? (groups.find(g => g.id === activeId) ?? groups[0]).playlists
-        : next.spotify.playlists ?? []
       const loaded: Track[] = []
-      for (const playlist of playlists) {
+      for (const playlist of playlistsFor(next)) {
         try {
           loaded.push(...await this.spotify.getPlaylistTracks(playlist.id))
         } catch (err) {
@@ -180,13 +180,7 @@ export class RadioStation extends EventEmitter {
       this.mcpManager = new MCPClientManager(next.mcp?.servers ?? [])
     }
 
-    const groups = next.spotify.groups
-    if (groups?.length && JSON.stringify(previous.spotify) !== JSON.stringify(next.spotify)) {
-      this.activeGroupIndex = Math.max(groups.findIndex(g => g.id === activeId), 0)
-      this.groupOrder = [this.activeGroupIndex, ...shuffle(groups.map((_, i) => i).filter(i => i !== this.activeGroupIndex))]
-      this.groupOrderCursor = 0
-      this.scheduleGroupTransitionTimer(this.getActiveGroup())
-    }
+    this.applyGroupSettings(previous, activeId)
 
     if (tracks) {
       this.trackQueue = tracks
@@ -1130,6 +1124,41 @@ export class RadioStation extends EventEmitter {
     const tracks = await this.fetchGroupTracks(group)
     if (tracks.length > 0) this.trackQueue = tracks
     this.scheduleGroupTransitionTimer(group)
+  }
+
+  /** Brings genre block state in line with new settings, including a change of mode. */
+  private applyGroupSettings(previous: ShowConfig, activeId: string | undefined): void {
+    const groups = this.config.spotify.groups
+    if (!groups?.length) {
+      if (this.groupTransitionTimer) { clearTimeout(this.groupTransitionTimer); this.groupTransitionTimer = null }
+      this.pendingGroupTransition = false
+      this.justDidGroupTransition = false
+      return
+    }
+    if (JSON.stringify(previous.spotify) === JSON.stringify(this.config.spotify)) return
+
+    const found = groups.findIndex(g => g.id === activeId)
+    this.activeGroupIndex = Math.max(found, 0)
+    this.groupOrder = [this.activeGroupIndex, ...shuffle(groups.map((_, i) => i).filter(i => i !== this.activeGroupIndex))]
+    this.groupOrderCursor = 0
+    const group = this.getActiveGroup()
+
+    const entered = found === -1 // came from flat playlists, or the playing block was removed
+    if (entered) {
+      this.groupSongCount = 0
+      this.groupStartTime = Date.now()
+      this.pendingGroupTransition = false
+      this.emit('group', { id: group.id, name: group.name })
+    }
+
+    // An unchanged time limit keeps its countdown
+    const before = previous.spotify.groups?.find(g => g.id === group.id)?.transition_after_minutes
+      ?? previous.spotify.transition_after_minutes
+    const after = group.transition_after_minutes ?? this.config.spotify.transition_after_minutes
+    if (entered || before !== after) this.scheduleGroupTransitionTimer(group)
+
+    const songs = group.transition_after_songs ?? this.config.spotify.transition_after_songs
+    if (!entered && songs != null && this.groupSongCount >= songs) this.pendingGroupTransition = true
   }
 
   private scheduleGroupTransitionTimer(group: PlaylistGroup): void {
