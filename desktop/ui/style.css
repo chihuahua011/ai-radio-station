@@ -92,3 +92,26 @@ footer button { background: none; color: var(--faded); font-weight: 400; padding
   .sign img { width: 66px; height: 66px; }
   .title { font-size: 18px; -webkit-line-clamp: 2; }
 }
+
+/* Settings covers the whole window */
+.settings { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: var(--asphalt); }
+h2 { font-size: 19px; font-weight: 800; }
+.fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.fields > details { border-bottom: 1px solid #454a52; padding: 10px 0; }
+summary { cursor: pointer; font-weight: 600; }
+.fields > details > summary { font-size: 16px; }
+.field { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; font-size: 12.5px; color: var(--faded); }
+.field.check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; color: var(--paint); }
+input, select, textarea {
+  font: 400 14px Overpass, system-ui, sans-serif; color: var(--paint); background: var(--shoulder);
+  border: 1px solid #454a52; border-radius: 5px; padding: 7px 8px; width: 100%;
+}
+textarea { resize: vertical; line-height: 1.4; }
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--amber); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--amber); }
+.card { margin-top: 10px; padding: 8px 10px 10px; border-left: 3px solid var(--sign); }
+.fields button { margin-top: 10px; }
+.fields button.remove { display: block; background: none; padding: 4px 0; color: var(--faded); font-weight: 400; text-decoration: underline; }
+.note { margin-top: 10px; color: var(--faded); }
+.save-error { color: var(--amber); overflow-wrap: anywhere; }
+.actions { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; }

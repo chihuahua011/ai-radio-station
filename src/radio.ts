@@ -26,6 +26,7 @@ export interface RadioEventMap {
   'segment:done': [{ id: string; text: string; preGenerated: boolean }]
   'segment:end': [{ id: string }]
   group: [{ id: string; name: string }]
+  queue: [{ next: Track | null }]
   ready: []
 }
 
@@ -92,7 +93,9 @@ export class RadioStation extends EventEmitter {
 
   private trackEndTimer: ReturnType<typeof setTimeout> | null = null
   private preGenTimer: ReturnType<typeof setTimeout> | null = null
-  private intervalTimers: ReturnType<typeof setInterval>[] = []
+  private intervalTimers = new Map<string, { minutes: number; timer: ReturnType<typeof setInterval> }>()
+  private configVersion = 0
+  private updating: Promise<void> = Promise.resolve()
   private pollTimer: ReturnType<typeof setInterval> | null = null
 
   private targetDeviceId?: string
@@ -128,6 +131,82 @@ export class RadioStation extends EventEmitter {
   getPlaylists(): Array<{ id: string; name: string }> { return this.config.spotify.playlists ?? [] }
   getSegments(): SegmentConfig[] { return this.config.segments }
   getConfig(): ShowConfig['show'] { return this.config.show }
+  getSettings(): ShowConfig { return this.config }
+
+  /** Applies an edited config to the running show. Calls are handled one at a time. */
+  updateConfig(next: ShowConfig): Promise<void> {
+    const run = this.updating.then(() => this.applyConfig(next))
+    this.updating = run.catch(() => {})
+    return run
+  }
+
+  private async applyConfig(next: ShowConfig): Promise<void> {
+    const previous = this.config
+    const sources = (c: ShowConfig) => JSON.stringify([c.spotify.playlists, c.spotify.groups?.map(g => [g.id, g.playlists])])
+    const activeId = this.isGroupMode() ? this.getActiveGroup().id : undefined
+
+    // Load new music first, while the show carries on with the old settings
+    let tracks: Track[] | null = null
+    if (sources(previous) !== sources(next)) {
+      const groups = next.spotify.groups
+      const playlists = groups?.length
+        ? (groups.find(g => g.id === activeId) ?? groups[0]).playlists
+        : next.spotify.playlists ?? []
+      const loaded: Track[] = []
+      for (const playlist of playlists) {
+        try {
+          loaded.push(...await this.spotify.getPlaylistTracks(playlist.id))
+        } catch (err) {
+          this.log('warn', `Failed to load playlist ${playlist.id}: ${(err as Error).message}`)
+        }
+      }
+      if (loaded.length > 0) tracks = shuffle(loaded)
+      else this.log('warn', 'No tracks in the new playlists, so the current queue stays')
+    }
+
+    // Never swap settings halfway through a transition or a host break
+    while (this.isRunning && this.isPlayingSegment) await new Promise(r => setTimeout(r, 250))
+    if (!this.isRunning) return
+
+    this.config = next
+    this.configVersion++
+    this.discardPreGenerated() // written with the old settings
+
+    if (next.ai.provider !== previous.ai.provider || next.ai.model !== previous.ai.model) {
+      this.ai = new AIClient(next.ai.provider, next.ai.model)
+    }
+    if (JSON.stringify(next.mcp) !== JSON.stringify(previous.mcp)) {
+      void this.mcpManager.disconnect()
+      this.mcpManager = new MCPClientManager(next.mcp?.servers ?? [])
+    }
+
+    const groups = next.spotify.groups
+    if (groups?.length && JSON.stringify(previous.spotify) !== JSON.stringify(next.spotify)) {
+      this.activeGroupIndex = Math.max(groups.findIndex(g => g.id === activeId), 0)
+      this.groupOrder = [this.activeGroupIndex, ...shuffle(groups.map((_, i) => i).filter(i => i !== this.activeGroupIndex))]
+      this.groupOrderCursor = 0
+      this.scheduleGroupTransitionTimer(this.getActiveGroup())
+    }
+
+    if (tracks) {
+      this.trackQueue = tracks
+      this.nextTrack = tracks[0]
+      this.emit('queue', { next: this.nextTrack })
+    }
+
+    this.pendingIntervalSegments = this.pendingIntervalSegments.flatMap(old =>
+      next.segments.filter(s => s.id === old.id && s.trigger === 'interval_minutes'))
+    this.scheduleIntervalSegments()
+
+    if (this.trackEndTimer && !this.isUserPaused) {
+      this.schedulePreGeneration(this.timerDuration - (Date.now() - this.timerSetAt) + 5000)
+    }
+
+    if (next.show.connect_device_name !== previous.show.connect_device_name) {
+      this.log('warn', 'The device change takes effect the next time you start the show')
+    }
+    this.log('success', 'New settings applied')
+  }
 
   async start(): Promise<void> {
     this.isRunning = true
@@ -583,6 +662,7 @@ export class RadioStation extends EventEmitter {
 
     // songCount does not change between now and the transition, so use the same
     // rule that decides what actually plays there.
+    const version = this.configVersion
     const toPreGen = this.config.segments.filter(s =>
       (s.trigger === 'after_song' || s.trigger === 'before_song') &&
       this.shouldFireSegment(s) &&
@@ -605,6 +685,10 @@ export class RadioStation extends EventEmitter {
         const audioPath = await this.synthesize(text)
         if (!audioPath) return
 
+        if (version !== this.configVersion) {
+          await this.elevenlabs.cleanup(audioPath) // settings changed while this was being made
+          return
+        }
         this.preGeneratedSegments.set(segment.id, { text, audioPath, trackId })
       } catch {
         // Non-fatal — executeSegment will generate on-demand if missing
@@ -725,18 +809,30 @@ export class RadioStation extends EventEmitter {
 
   // ─── Interval segments ─────────────────────────────────────────────────────
 
+  /** Starts, restarts or stops timers to match the config. Unchanged ones keep their countdown. */
   private scheduleIntervalSegments(): void {
-    const segments = this.config.segments.filter(s => s.trigger === 'interval_minutes')
-    for (const segment of segments) {
-      const ms = (segment.interval_minutes ?? 20) * 60 * 1000
+    const wanted = new Map(this.config.segments
+      .filter(s => s.trigger === 'interval_minutes')
+      .map(s => [s.id, s.interval_minutes ?? 20]))
+
+    for (const [id, { minutes, timer }] of this.intervalTimers) {
+      if (wanted.get(id) === minutes) continue
+      clearInterval(timer)
+      this.intervalTimers.delete(id)
+    }
+
+    for (const [id, minutes] of wanted) {
+      if (this.intervalTimers.has(id)) continue
       const timer = setInterval(() => {
+        const segment = this.config.segments.find(s => s.id === id)
+        if (!segment) return
         // Queue first, so a busy or paused station delays the segment instead of losing it
-        if (!this.pendingIntervalSegments.includes(segment)) {
+        if (!this.pendingIntervalSegments.some(s => s.id === id)) {
           this.pendingIntervalSegments.push(segment)
         }
         void this.runPendingIntervalSegments()
-      }, ms)
-      this.intervalTimers.push(timer)
+      }, minutes * 60 * 1000)
+      this.intervalTimers.set(id, { minutes, timer })
     }
   }
 
@@ -963,8 +1059,8 @@ export class RadioStation extends EventEmitter {
     if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
     if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null }
     if (this.groupTransitionTimer) { clearTimeout(this.groupTransitionTimer); this.groupTransitionTimer = null }
-    for (const t of this.intervalTimers) clearInterval(t)
-    this.intervalTimers = []
+    for (const { timer } of this.intervalTimers.values()) clearInterval(timer)
+    this.intervalTimers.clear()
   }
 
   private async refillQueue(): Promise<Track[]> {

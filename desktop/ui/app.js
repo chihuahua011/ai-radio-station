@@ -54,6 +54,7 @@ function render() {
     b.classList.toggle('active', b.dataset.id === activeSource)
   }
   $('folder').disabled = on
+  $('openSettings').disabled = !info.folder || state === 'starting' || state === 'closing'
 }
 
 function fillLists() {
@@ -77,7 +78,12 @@ function fillLists() {
 
 async function refresh() {
   info = await bridge.info()
-  if (info.running) return
+  if (info.running) {
+    $('showName').textContent = info.show?.name ?? 'AI Radio'
+    fillLists()
+    render()
+    return
+  }
   const problems = info.folder ? info.problems ?? [] : ['Choose the folder that holds your show.yaml and .env files.']
   $('showName').textContent = info.show?.name ?? 'AI Radio'
   sign(info.show?.name ?? 'AI Radio', info.show ? `Hosted by ${info.show.host}` : 'Set up your station')
@@ -115,6 +121,10 @@ bridge.onMessage(m => {
     case 'progress': position = m.positionMs; duration = m.durationMs; tickedAt = Date.now(); break
     case 'pause': paused = true; break
     case 'resume': paused = false; tickedAt = Date.now(); break
+    case 'queue':
+      $('next').hidden = !m.next
+      if (m.next) $('next').textContent = `Next: ${m.next.name} by ${m.next.artist}`
+      break
     case 'group': activeSource = `group:${m.id}`; break
     case 'segment:start':
       speaking = true

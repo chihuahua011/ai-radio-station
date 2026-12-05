@@ -2,7 +2,7 @@
  * Runs the station without the terminal UI, for the desktop app.
  * Events go out on stdout and commands come in on stdin, one JSON object per line.
  *
- *   headless.ts info|run|auth [show.yaml]
+ *   headless.ts info|run|auth|get-config|save-config [show.yaml]
  */
 import { createInterface } from 'node:readline'
 import { existsSync } from 'node:fs'
@@ -13,6 +13,7 @@ import { runOAuthFlow, tokensExist, getValidToken } from './auth/spotify.js'
 import { RadioStation } from './radio.js'
 import { checkAudioPlayer } from './audio.js'
 import { LibrespotDevice } from './connect/librespot.js'
+import { readSettings, saveSettings } from './settings.js'
 
 const send = (type: string, data: object = {}) => {
   process.stdout.write(JSON.stringify({ type, ...data }) + '\n')
@@ -57,6 +58,16 @@ async function inspect(): Promise<{ config: ShowConfig | null; problems: string[
 }
 
 async function main(): Promise<void> {
+  if (mode === 'get-config') {
+    send('config', { config: readSettings(configPath) })
+    return
+  }
+  if (mode === 'save-config') {
+    saveSettings(configPath, JSON.parse(await Bun.stdin.text()))
+    send('saved', { problems: (await inspect()).problems })
+    return
+  }
+
   const { config, problems, needsAuth } = await inspect()
 
   if (mode === 'info') {
@@ -84,7 +95,10 @@ async function main(): Promise<void> {
   await getValidToken(clientId)
 
   const radio = new RadioStation(config, clientId, process.env.ELEVENLABS_API_KEY!)
-  const hostOf = (id: string) => config.segments.find(s => s.id === id)?.host ?? config.show.host
+  const hostOf = (id: string) => {
+    const current = radio.getSettings()
+    return current.segments.find(s => s.id === id)?.host ?? current.show.host
+  }
 
   radio.on('log', entry => send('log', entry))
   radio.on('ready', () => send('ready'))
@@ -93,6 +107,7 @@ async function main(): Promise<void> {
   radio.on('pause', () => send('pause'))
   radio.on('resume', () => send('resume'))
   radio.on('group', group => send('group', group))
+  radio.on('queue', queue => send('queue', queue))
   radio.on('segment:start', ({ id }) => send('segment:start', { id, host: hostOf(id) }))
   radio.on('segment:done', ({ id, text }) => send('segment:done', { id, text, host: hostOf(id) }))
   radio.on('segment:end', ({ id }) => send('segment:end', { id }))
@@ -113,6 +128,7 @@ async function main(): Promise<void> {
     playlist: id => radio.jumpToPlaylist(id),
     group: id => radio.jumpToGroup(id),
     segment: id => radio.runSegment(id),
+    reload: () => radio.updateConfig(loadConfig(configPath)),
     stop: shutdown,
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "ai-radio-station",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "AI-powered radio station CLI using Spotify, ElevenLabs, and any LLM",
   "license": "MIT",

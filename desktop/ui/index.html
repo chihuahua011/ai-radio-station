@@ -14,6 +14,7 @@
     <h1 id="showName">AI Radio</h1>
     <span id="status" class="status">Off air</span>
     <button id="power" class="power" hidden></button>
+    <button id="openSettings" class="power">Settings</button>
   </header>
 
   <section class="sign" aria-live="polite">
@@ -58,6 +59,17 @@
     <button id="folder">Change station folder</button>
     <button id="edit">Edit show.yaml</button>
   </footer>
+
+  <form id="settings" class="settings" hidden novalidate>
+    <h2>Settings</h2>
+    <div id="fields" class="fields"></div>
+    <p id="saveError" class="save-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" id="closeSettings">Close</button>
+      <button type="submit" id="save" class="primary">Save changes</button>
+    </div>
+  </form>
   <script src="app.js"></script>
+  <script src="settings.js"></script>
 </body>
 </html>

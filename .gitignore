@@ -17,3 +17,5 @@ show.yaml
 # Desktop app build output
 desktop/build/
 desktop/dist/
+show.yaml.bak
+*.show.yaml.bak

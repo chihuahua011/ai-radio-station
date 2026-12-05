@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('radio', {
   editShow: () => ipcRenderer.invoke('editShow'),
   connectSpotify: () => ipcRenderer.invoke('connectSpotify'),
   start: () => ipcRenderer.invoke('start'),
+  getConfig: () => ipcRenderer.invoke('getConfig'),
+  saveConfig: config => ipcRenderer.invoke('saveConfig', config),
   command: (name, id) => ipcRenderer.send('command', { name, id }),
   onMessage: handler => ipcRenderer.on('station', (_event, message) => handler(message)),
 })

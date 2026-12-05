@@ -378,3 +378,5 @@ bun run dist                # build dist/AI-Radio.AppImage
 ```
 
 On first launch, choose the folder that holds your `show.yaml` and `.env`.
+
+**Settings** edits `show.yaml` from the app and applies changes to a running show. The previous version is kept as `show.yaml.bak`.

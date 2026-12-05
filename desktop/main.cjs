@@ -67,6 +67,26 @@ ipcMain.handle('editShow', () => {
   if (folder) return shell.openPath(path.join(folder, 'show.yaml'))
 })
 
+/** Runs a one-off engine mode and returns its reply. */
+function ask(mode, input) {
+  return new Promise(resolve => {
+    let reply = { type: 'fatal', text: 'The engine did not respond.' }
+    const child = engine(mode, message => {
+      if (message.type !== 'log') reply = message
+    })
+    child.stdin.end(input)
+    child.on('close', () => resolve(reply))
+  })
+}
+
+ipcMain.handle('getConfig', () => ask('get-config'))
+
+ipcMain.handle('saveConfig', async (_event, config) => {
+  const reply = await ask('save-config', JSON.stringify(config))
+  if (reply.type === 'saved') station?.stdin.write(JSON.stringify({ name: 'reload' }) + '\n')
+  return reply
+})
+
 ipcMain.handle('connectSpotify', () => {
   if (authorizing) return
   return new Promise(resolve => {
