@@ -1,0 +1,12 @@
+@use '../../styles/tokens' as *;
+
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid $line; }
+.tabs .tab {
+  padding: 6px 0;
+  background: none;
+  color: $faded;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+
+  &[aria-selected='true'] { color: $paint; border-bottom-color: $paint; }
+}

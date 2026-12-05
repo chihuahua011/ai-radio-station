@@ -377,6 +377,9 @@ bun start                   # run from source
 bun run dist                # build dist/AI-Radio.AppImage
 ```
 
+The interface is React with TypeScript and Sass, in `desktop/ui/src`. Each component in `components/` has its
+`.module.scss` beside it; colours and fonts are in `styles/_tokens.scss`. Check types with `bun run typecheck`.
+
 On first launch, choose the folder that holds your `show.yaml` and `.env`.
 
 **Settings** edits `show.yaml` from the app and applies changes to a running show. The previous version is kept as `show.yaml.bak`.

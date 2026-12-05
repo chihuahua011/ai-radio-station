@@ -1,0 +1,15 @@
+@use '../../styles/tokens' as *;
+@use '../../styles/mixins' as *;
+
+.log { @include scroller; list-style: none; user-select: text; }
+
+// Engine messages: time in its own column, so wrapped text stays aligned
+.line { display: flex; gap: 8px; padding: 3px 0; color: $faded; font-size: 12.5px; overflow-wrap: anywhere; }
+.line span { min-width: 0; }
+.warn, .error { color: $amber; }
+
+// What the host said
+.spoken { padding: 7px 0; font-size: 14px; overflow-wrap: anywhere; }
+.byline { display: flex; align-items: baseline; gap: 8px; color: $amber; font-size: 12.5px; }
+
+.time { flex: none; color: $faded; font-size: 11.5px; font-variant-numeric: tabular-nums; }

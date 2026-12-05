@@ -1,0 +1,15 @@
+@use 'tokens' as *;
+
+// A button that looks like plain text
+@mixin quiet-button {
+  background: none;
+  color: $faded;
+  font-weight: 400;
+  padding: 4px 0;
+}
+
+// Full-height flex child that scrolls its own content
+@mixin scroller {
+  height: 100%;
+  overflow-y: auto;
+}

@@ -1,0 +1,7 @@
+@use '../../styles/tokens' as *;
+
+.header { display: flex; align-items: center; gap: 10px; }
+.name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; font-weight: 800; }
+.status { color: $faded; font-size: 13px; }
+.live { color: $amber; font-size: 13px; font-weight: 600; }
+.button { padding: 5px 10px; }

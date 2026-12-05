@@ -1,0 +1,4 @@
+@use '../../styles/mixins' as *;
+
+.footer { display: flex; justify-content: space-between; }
+.footer .link { @include quiet-button; }

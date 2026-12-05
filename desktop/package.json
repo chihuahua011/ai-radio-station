@@ -1,31 +1,58 @@
 {
   "name": "ai-radio-desktop",
   "productName": "AI Radio",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Compact desktop app for AI Radio Station",
   "author": "chihuahua011",
   "license": "MIT",
   "main": "main.cjs",
   "scripts": {
-    "start": "electron .",
+    "build:ui": "vite build",
+    "typecheck": "tsc",
+    "start": "bun run build:ui && electron .",
     "build:engine": "bun build --compile ../src/headless.ts --outfile build/radio-engine",
-    "dist": "bun run build:engine && electron-builder --linux AppImage"
-  },
-  "dependencies": {
-    "@fontsource/overpass": "^5.0.0"
+    "dist": "bun run build:ui && bun run build:engine && electron-builder --linux AppImage"
   },
   "devDependencies": {
+    "@fontsource/overpass": "^5.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.0.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sass": "^1.108.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
   },
-  "trustedDependencies": ["electron"],
+  "trustedDependencies": [
+    "electron"
+  ],
   "build": {
     "appId": "local.ai-radio",
     "publish": null,
-    "files": ["main.cjs", "preload.cjs", "ui/**", "icon.png"],
-    "extraResources": [{ "from": "build/radio-engine", "to": "radio-engine" }],
-    "directories": { "output": "dist" },
-    "linux": { "icon": "icon.png", "category": "AudioVideo", "artifactName": "AI-Radio.AppImage" }
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "ui/dist/**",
+      "icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "build/radio-engine",
+        "to": "radio-engine"
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "icon": "icon.png",
+      "category": "AudioVideo",
+      "artifactName": "AI-Radio.AppImage"
+    }
   }
 }

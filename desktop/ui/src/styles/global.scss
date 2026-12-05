@@ -1,0 +1,40 @@
+// Page-wide basics only. Anything belonging to one component lives beside it.
+@use 'tokens' as *;
+
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+body {
+  background: $asphalt;
+  color: $paint;
+  font: 400 14px/1.4 $font;
+  overflow: hidden;
+}
+
+#root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 8px;
+}
+
+button {
+  font: 600 13px $font;
+  color: $paint;
+  background: $shoulder;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { filter: brightness(1.2); }
+  &:disabled { opacity: .4; cursor: default; }
+  &:focus-visible { outline: 2px solid $amber; outline-offset: 2px; }
+
+  &.primary { background: $paint; color: $asphalt; }
+}
+
+// The area under the tabs takes whatever height is left
+main { flex: 1; min-height: 0; }

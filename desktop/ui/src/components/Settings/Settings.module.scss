@@ -1,0 +1,23 @@
+@use '../../styles/tokens' as *;
+@use '../../styles/mixins' as *;
+
+// Settings covers the whole window
+.settings {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: $asphalt;
+}
+.heading { font-size: 19px; font-weight: 800; }
+.fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.actions { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; }
+.error { color: $amber; overflow-wrap: anywhere; }
+
+// Shared by the sections inside the panel
+.playlist { margin-top: 10px; padding: 0 10px 4px; border-left: 3px solid $sign; }
+.note { margin-top: 10px; color: $faded; }
+.add { margin-top: 10px; }
+.fields .remove { @include quiet-button; display: block; margin-top: 10px; text-decoration: underline; }

@@ -134,7 +134,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs') },
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  win.loadFile(path.join(__dirname, 'ui', 'index.html'))
+  win.loadFile(path.join(__dirname, 'ui', 'dist', 'index.html'))
 
   // Closing the window signs off first, so the music doesn't keep playing
   let closing = false

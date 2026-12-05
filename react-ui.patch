@@ -1,0 +1,2619 @@
+diff --git a/.gitignore b/.gitignore
+index 0f12702..75f51b4 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -17,5 +17,6 @@ show.yaml
+ # Desktop app build output
+ desktop/build/
+ desktop/dist/
++desktop/ui/dist/
+ show.yaml.bak
+ *.show.yaml.bak
+diff --git a/README.md b/README.md
+index ab9ca5a..793036d 100644
+--- a/README.md
++++ b/README.md
+@@ -377,6 +377,9 @@ bun start                   # run from source
+ bun run dist                # build dist/AI-Radio.AppImage
+ ```
+ 
++The interface is React with TypeScript and Sass, in `desktop/ui/src`. Each component in `components/` has its
++`.module.scss` beside it; colours and fonts are in `styles/_tokens.scss`. Check types with `bun run typecheck`.
++
+ On first launch, choose the folder that holds your `show.yaml` and `.env`.
+ 
+ **Settings** edits `show.yaml` from the app and applies changes to a running show. The previous version is kept as `show.yaml.bak`.
+diff --git a/desktop/bun.lock b/desktop/bun.lock
+index 037d8db..c3a3c70 100644
+--- a/desktop/bun.lock
++++ b/desktop/bun.lock
+@@ -4,12 +4,19 @@
+   "workspaces": {
+     "": {
+       "name": "ai-radio-desktop",
+-      "dependencies": {
+-        "@fontsource/overpass": "^5.0.0",
+-      },
+       "devDependencies": {
++        "@fontsource/overpass": "^5.3.0",
++        "@types/node": "^26.6.11",
++        "@types/react": "^19.3.3",
++        "@types/react-dom": "^19.3.0",
++        "@vitejs/plugin-react": "^6.3.1",
+         "electron": "^45.0.0",
+         "electron-builder": "^26.0.0",
++        "react": "^19.3.1",
++        "react-dom": "^19.3.1",
++        "sass": "^1.108.2",
++        "typescript": "^7.0.2",
++        "vite": "^8.4.1",
+       },
+     },
+   },
+@@ -45,6 +52,34 @@
+ 
+     "@noble/hashes": ["@noble/hashes@1.8.0", "", {}, "sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A=="],
+ 
++    "@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
++
++    "@parcel/watcher": ["@parcel/watcher@2.6.0", "", { "dependencies": { "detect-libc": "^2.0.3", "is-glob": "^4.0.3", "node-addon-api": "^7.0.0", "picomatch": "^4.0.4" }, "optionalDependencies": { "@parcel/watcher-android-arm64": "2.6.0", "@parcel/watcher-darwin-arm64": "2.6.0", "@parcel/watcher-darwin-x64": "2.6.0", "@parcel/watcher-freebsd-x64": "2.6.0", "@parcel/watcher-linux-arm-glibc": "2.6.0", "@parcel/watcher-linux-arm-musl": "2.6.0", "@parcel/watcher-linux-arm64-glibc": "2.6.0", "@parcel/watcher-linux-arm64-musl": "2.6.0", "@parcel/watcher-linux-x64-glibc": "2.6.0", "@parcel/watcher-linux-x64-musl": "2.6.0", "@parcel/watcher-win32-arm64": "2.6.0", "@parcel/watcher-win32-x64": "2.6.0" }, "hasInstallScript": true }, "sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w=="],
++
++    "@parcel/watcher-android-arm64": ["@parcel/watcher-android-arm64@2.6.0", "", { "os": "android", "cpu": "arm64" }, "sha512-trgpLSCKRC/huFjXX/Smh+0sWe4+YtKfktIToiMl59ghz7z+qkH6kMvNnUbLyRs9N11t8l4svSCs1+5B3rOAhA=="],
++
++    "@parcel/watcher-darwin-arm64": ["@parcel/watcher-darwin-arm64@2.6.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-Y3QV0gl7Q1zbfueunkWIERICbEojQFCgpyG7YqOGNFLsckXyI1xu9mAIUpKY9QBYzBtSkN8dBPwd3yiAO9ovMw=="],
++
++    "@parcel/watcher-darwin-x64": ["@parcel/watcher-darwin-x64@2.6.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-Ohv6OpzhUfKYD7Beb8kDvG0jbIxORCYY1JRdZnaBtnjjkJxgD7ZVL0nw2sCYd0yTMKTvz3nnTnOF3cDifK+kvw=="],
++
++    "@parcel/watcher-freebsd-x64": ["@parcel/watcher-freebsd-x64@2.6.0", "", { "os": "freebsd", "cpu": "x64" }, "sha512-5HmXvDgs8VK+74jF9y9/2FE3/OnlcKmc56tjmSrEuZjpSZOGL+fvAu+HKJBdPs9uwoP2hE6TlSUpXZ/C5jUFmQ=="],
++
++    "@parcel/watcher-linux-arm-glibc": ["@parcel/watcher-linux-arm-glibc@2.6.0", "", { "os": "linux", "cpu": "arm", "libc": "glibc" }, "sha512-Ps/hui3A+vMbjdqlqAowK2ZL8+BO8dBjxeWXj6npTBs3jx4wWmbPpaLuqwrQrSqIVMCnpWo238bJ1U37GhQOYg=="],
++
++    "@parcel/watcher-linux-arm-musl": ["@parcel/watcher-linux-arm-musl@2.6.0", "", { "os": "linux", "cpu": "arm", "libc": "musl" }, "sha512-9c6AUHgHoG+IY88MRIHupztQiQnrbqHYQjkM2btA+Bf/wQnQMuiD0Wfk1EVv3TlNT3x41uU71rn6E4xh/+zvkw=="],
++
++    "@parcel/watcher-linux-arm64-glibc": ["@parcel/watcher-linux-arm64-glibc@2.6.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-yHRqS2owEXe6Hic9z6Mh1ECsCd+ODVOGvZDyciqRd21+v+o+DnXMOrw50DSpIG2sb8GPEaPPmfeCAWKPJdq46g=="],
++
++    "@parcel/watcher-linux-arm64-musl": ["@parcel/watcher-linux-arm64-musl@2.6.0", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-WhB2e/V7rqdHHWZusBSPuy5Ei8S6lSz6FE5TKKQz5h3a0O+C+mhY7vxU9b/stqvMb8beLnPY82ZrFTLKs+SrKA=="],
++
++    "@parcel/watcher-linux-x64-glibc": ["@parcel/watcher-linux-x64-glibc@2.6.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-ulGE6x6Oz6iAwg75T8YQSoguBWasniIbX+QWpaYPcCnDOpdWX3k+4xbEYPZVLxOuoJI+svJJPD3sEj8G7lrQ3A=="],
++
++    "@parcel/watcher-linux-x64-musl": ["@parcel/watcher-linux-x64-musl@2.6.0", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-tkBYKt7YQrjIJWYDnto2YgO8MRkjlMTSNoRHzsXinBqbLdeOM3L32wPZJvIZxqaLMfSlS/4sUjH/6STVP/XDLw=="],
++
++    "@parcel/watcher-win32-arm64": ["@parcel/watcher-win32-arm64@2.6.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-gIZAP23jaHjGWasY/TY6yL7NHFClf0Ga7FN+iINvk+KN94rhm94lYZhFsbYFNcA04/onvGD9kKmiJLJB2HbNwQ=="],
++
++    "@parcel/watcher-win32-x64": ["@parcel/watcher-win32-x64@2.6.0", "", { "os": "win32", "cpu": "x64" }, "sha512-cA+/pXV2YkfxlIcXOQ5fSWqAzzPyD78/x5qbK/I0vUkrlYHA8TIz+MXjAbGouguKVSI4bOmkTSJ1/poVSsgt+A=="],
++
+     "@peculiar/asn1-schema": ["@peculiar/asn1-schema@2.11.1", "", { "dependencies": { "@peculiar/utils": "^2.0.2", "asn1js": "^3.0.10", "tslib": "^2.8.1" } }, "sha512-jaU9OaCcbZUdyXx9hMETZB9xoNmxTGjOGFqd3cOwKFkpKnyKd9WxF3uqj4PvX4cyOMP9bSdHg5YyML2qtx/d/g=="],
+ 
+     "@peculiar/json-schema": ["@peculiar/json-schema@1.1.12", "", { "dependencies": { "tslib": "^2.0.0" } }, "sha512-coUfuoMeIB7B8/NMekxaDzLhaYmp0HZNPEjYRm9goRou8UZIC3z21s0sL9AWoCw4EG876QyO3kYrc61WNF9B/w=="],
+@@ -53,6 +88,40 @@
+ 
+     "@peculiar/webcrypto": ["@peculiar/webcrypto@1.7.2", "", { "dependencies": { "@peculiar/asn1-schema": "^2.7.0", "@peculiar/json-schema": "^1.1.12", "@peculiar/utils": "^2.0.2", "tslib": "^2.8.1", "webcrypto-core": "^1.9.2" } }, "sha512-ktTSACRJ5WdpfjHjFT2EWJQQPacGv1cPCDfEbdmpAHOxdFiYqPe4lfnXGA3D8Dg9/0kHPYSvyRlgujIOVlTdvQ=="],
+ 
++    "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.3.4", "", { "os": "android", "cpu": "arm" }, "sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg=="],
++
++    "@rolldown/binding-android-arm64": ["@rolldown/binding-android-arm64@1.3.4", "", { "os": "android", "cpu": "arm64" }, "sha512-5lifIO+b/prcM9sx/bkPN4w6UEToEfQ3gjhx0+0neuL+dkYskI792CfAq03T51jc8JFcaYXs2hi3l8RjiH/VWQ=="],
++
++    "@rolldown/binding-darwin-arm64": ["@rolldown/binding-darwin-arm64@1.3.4", "", { "os": "darwin", "cpu": "arm64" }, "sha512-RCgxTI4AJQxhVF//BI3ImQOsXTHrF4Eg+f99jBy8WoETA2kSEGFxpnrVmW0leQq/2aBR4R5AC6csmy3rc66e3Q=="],
++
++    "@rolldown/binding-darwin-x64": ["@rolldown/binding-darwin-x64@1.3.4", "", { "os": "darwin", "cpu": "x64" }, "sha512-zNPJVVPUaDEj+L0lImoK3rFv2b+Z5gNijI6DWu/fcD3/1TfmRXKb9ZyxbSN+2AhlctqjbNzUvCsMa+EBhnEM4Q=="],
++
++    "@rolldown/binding-freebsd-x64": ["@rolldown/binding-freebsd-x64@1.3.4", "", { "os": "freebsd", "cpu": "x64" }, "sha512-upP6g7ZIRy5by1RDQ/EphHIdJ5xK0eUD7sUgfZFWJ49s4XdbYsIvIlAPtrFpayR70Hhf9J22lb4Pm8/9FhrZmg=="],
++
++    "@rolldown/binding-linux-arm-gnueabihf": ["@rolldown/binding-linux-arm-gnueabihf@1.3.4", "", { "os": "linux", "cpu": "arm" }, "sha512-SAX5C5+poMLCxu8dkPF6h5yst40rkzs+9Y3cbPn2OFSydmHjAEprrGi64zGgnYyPIVZfdGUFqJ2fJbfbnHI+mA=="],
++
++    "@rolldown/binding-linux-arm64-gnu": ["@rolldown/binding-linux-arm64-gnu@1.3.4", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-nwHqdlRZS6GWBef3dG5/pMY6RNTBBUjj7s0Da+m6xsFpe7jx6IC46SLZcCu8f46JOfCovZmwnrz51EzGE+7Fyw=="],
++
++    "@rolldown/binding-linux-arm64-musl": ["@rolldown/binding-linux-arm64-musl@1.3.4", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-Gr78X2ur/AgLCkmZgHffk/FerIX8S5zb/eII4bCcvJo0ANzeXhTShahdNbpnY6bpiszIAgIfiuKS9ziziWsamw=="],
++
++    "@rolldown/binding-linux-ppc64-gnu": ["@rolldown/binding-linux-ppc64-gnu@1.3.4", "", { "os": "linux", "cpu": "ppc64", "libc": "glibc" }, "sha512-o9Wcn8nWrsQasaBRYM4d//FwhlBsTJYWkPVlhlt6FwzpwEoovY4IopRZjk5Fq3+ntRuSDORJjF/nA8sFeF2q6w=="],
++
++    "@rolldown/binding-linux-s390x-gnu": ["@rolldown/binding-linux-s390x-gnu@1.3.4", "", { "os": "linux", "cpu": "s390x", "libc": "glibc" }, "sha512-UDWu4jkVcx2kiBKm3Ec//4lVCbeTWj8gmJ9SyLWCdLWtTlyq7fQVeVV/14nXvRtSLErvJ2+yA/Ux5taS31Y17Q=="],
++
++    "@rolldown/binding-linux-x64-gnu": ["@rolldown/binding-linux-x64-gnu@1.3.4", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-W9mGtTa0w4fWh8RLMNPyaEhhcuqUfO07Q4I1bBc4PDMNg7gQSw0yPQNQ3D0qwbkXwxbyL4YrIzc8n6k1vuFExQ=="],
++
++    "@rolldown/binding-linux-x64-musl": ["@rolldown/binding-linux-x64-musl@1.3.4", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-8B+ofyQZ7/aCmkqnyMonPr5zKLqMVNczhRGFNtdIuItiwNn8iQWJawMq2E58r7bxD1XEbtRRsULY/eCWwZQ01Q=="],
++
++    "@rolldown/binding-openharmony-arm64": ["@rolldown/binding-openharmony-arm64@1.3.4", "", { "os": "none", "cpu": "arm64" }, "sha512-TlD0FSZaC7o2B4NCe9V5N11ugTnhzTM9ksj4sgRLvrKosDzjEkvlsTX3ehkw4ZlPv8AADimZZTvJGEa16pfXug=="],
++
++    "@rolldown/binding-wasm32-wasi": ["@rolldown/binding-wasm32-wasi@1.3.4", "", { "dependencies": { "@oxc-project/types": "0.160.0" }, "cpu": "none" }, "sha512-jwO8P3o53ygo7b5061B7BeaJ1BGv3BKZ6jroFdw/01qWry7Z+qNBlDvulzbTle5s/A0Fc1FRgsTxrke9DvsSbA=="],
++
++    "@rolldown/binding-win32-arm64-msvc": ["@rolldown/binding-win32-arm64-msvc@1.3.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-8adGMrNtrdzi2WD1ozhYapER59gD8Q/DV6SCKJlyG2HqULPdeQUBvMa33lTsiEYwIqTZUaIU2MmvPp5f1wbtXA=="],
++
++    "@rolldown/binding-win32-x64-msvc": ["@rolldown/binding-win32-x64-msvc@1.3.4", "", { "os": "win32", "cpu": "x64" }, "sha512-rIMjtESdXJCIoOiUTroQ1Y1rjVDZkuUVRUxs3APX2vNv175D7TDWvzdELiIhzGq9cUNUFat+co+PTmPHPqSREg=="],
++
++    "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.1", "", {}, "sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA=="],
++
+     "@sindresorhus/is": ["@sindresorhus/is@4.6.0", "", {}, "sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw=="],
+ 
+     "@szmarczak/http-timer": ["@szmarczak/http-timer@4.0.6", "", { "dependencies": { "defer-to-connect": "^2.0.0" } }, "sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w=="],
+@@ -69,10 +138,56 @@
+ 
+     "@types/ms": ["@types/ms@2.1.0", "", {}, "sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA=="],
+ 
+-    "@types/node": ["@types/node@24.19.4", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="],
++    "@types/node": ["@types/node@26.6.11", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ=="],
++
++    "@types/react": ["@types/react@19.3.3", "", { "dependencies": { "csstype": "^3.2.2" } }, "sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog=="],
++
++    "@types/react-dom": ["@types/react-dom@19.3.0", "", { "peerDependencies": { "@types/react": "^19.3.0" } }, "sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q=="],
+ 
+     "@types/responselike": ["@types/responselike@1.0.3", "", { "dependencies": { "@types/node": "*" } }, "sha512-H/+L+UkTV33uf49PH5pCAUBVPNj2nDBXTN+qS1dOwyyg24l3CcicicCA7ca+HMvJBZcFgl5r8e+RR6elsb4Lyw=="],
+ 
++    "@typescript/typescript-aix-ppc64": ["@typescript/typescript-aix-ppc64@7.0.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ=="],
++
++    "@typescript/typescript-darwin-arm64": ["@typescript/typescript-darwin-arm64@7.0.2", "", { "os": "darwin", "cpu": "arm64" }, "sha512-gowzar9MwS/aRWp6f3a4KUqzRjAZjOsmGNCM6LcTgXum+dBfgsBVMN+AgvOCCbguXyick6LJhpBszxMebJ8syA=="],
++
++    "@typescript/typescript-darwin-x64": ["@typescript/typescript-darwin-x64@7.0.2", "", { "os": "darwin", "cpu": "x64" }, "sha512-SZ9xZInqApNlNGc9s0W1VSsktYSOe9cFqNOIqmN1Gs8SmkjKZYFt017G4VwPxASInODuAdbTW7sXiFUf893RgA=="],
++
++    "@typescript/typescript-freebsd-arm64": ["@typescript/typescript-freebsd-arm64@7.0.2", "", { "os": "freebsd", "cpu": "arm64" }, "sha512-W5NH4y/J0plIIS5b2xvTEkU7JFxyqdMAOgf+Ilhl0vHQXKO5dZoxd+C/jEtq56c4F3wk71RB4BMRQ2XdI+bwYQ=="],
++
++    "@typescript/typescript-freebsd-x64": ["@typescript/typescript-freebsd-x64@7.0.2", "", { "os": "freebsd", "cpu": "x64" }, "sha512-UMGDx5sTpzNw3WiPebH7l90IWfJggEd+egHt/q6p7/Cm3zqoV7VxkGXt+3DxPIw8CcmvAB0j3sVVfbhX+M4Tpw=="],
++
++    "@typescript/typescript-linux-arm": ["@typescript/typescript-linux-arm@7.0.2", "", { "os": "linux", "cpu": "arm" }, "sha512-gffT3xPz9sR7j/YJExkyPntrI0P2EP9XbOyWzth2/Gs0RstK+90RBcO0ncXoXy/beYll1SXw846Nf2zdnEz0QQ=="],
++
++    "@typescript/typescript-linux-arm64": ["@typescript/typescript-linux-arm64@7.0.2", "", { "os": "linux", "cpu": "arm64" }, "sha512-Qh4eU4/y3yDjnfjjyPYihMj5/ODIlmt+Bzu17OI+fiSRDW57QmU5SiN63exPRNJPKUzcc1INa1NXdrJ+MqHjUQ=="],
++
++    "@typescript/typescript-linux-loong64": ["@typescript/typescript-linux-loong64@7.0.2", "", { "os": "linux", "cpu": "none" }, "sha512-uEHck9i8hoAzXPiYRib1O7miOnz23SxIeVl6F4LXox+qov1K35jHcEW6VHKvZI+pyvl7fZEP4MCU5LYvIq1GuQ=="],
++
++    "@typescript/typescript-linux-mips64el": ["@typescript/typescript-linux-mips64el@7.0.2", "", { "os": "linux", "cpu": "none" }, "sha512-R4KvAMnE43W5Qeqb0Ly56O3mWMWIAgsMyz36DCaycd5nbg/9kzm0liw3JocfRqyJY0KPmzFjbswozXyW0DnIYA=="],
++
++    "@typescript/typescript-linux-ppc64": ["@typescript/typescript-linux-ppc64@7.0.2", "", { "os": "linux", "cpu": "ppc64" }, "sha512-DORx5b3sd/4S7eayxm4FQv+A7CrkUIGRaHiwI8oiHTAI1fAPWhF4J0vAlkC8biAlHSVVwxMQ3tjZ2/DVbnQiiA=="],
++
++    "@typescript/typescript-linux-riscv64": ["@typescript/typescript-linux-riscv64@7.0.2", "", { "os": "linux", "cpu": "none" }, "sha512-wf0jqEDOjrPRnKwYRyyJDRo11KMbvMFrU+q4zqKyChODBzvlkbhNQfKvLxQCcwTpdDaXSHZTVuh0JoCrKCUMHQ=="],
++
++    "@typescript/typescript-linux-s390x": ["@typescript/typescript-linux-s390x@7.0.2", "", { "os": "linux", "cpu": "s390x" }, "sha512-IkwJc3L7yhytWd/ewjyxNDfOmswCm9GWMJT/ue/dU4aZNbwZeYAetq42VyLmsmSjvoX7z74X6ZaYCtzAr0EuGw=="],
++
++    "@typescript/typescript-linux-x64": ["@typescript/typescript-linux-x64@7.0.2", "", { "os": "linux", "cpu": "x64" }, "sha512-EYdf2cNg7rgCWJnxCdJ+F3V39O8ihb37eHAu1LK8oAFizgTQbPOK7zHHXbPt8rX24COqODXeI3sIf0fCXG7H/A=="],
++
++    "@typescript/typescript-netbsd-arm64": ["@typescript/typescript-netbsd-arm64@7.0.2", "", { "os": "none", "cpu": "arm64" }, "sha512-+polYF4MF04aPpO5FTkHran9yUQDSXqy5GiSDKpsll5jy3l3+g9QLhpf39T+ePtefhXLOGrLl0QIjkQP6VnelA=="],
++
++    "@typescript/typescript-netbsd-x64": ["@typescript/typescript-netbsd-x64@7.0.2", "", { "os": "none", "cpu": "x64" }, "sha512-8YIT0EHM/3dq10ZOVF/A7pc/YSMtbcecct4rWtexrnSCHOPcpC2KTLXfTCR6vDpnSiY12heNb1GiN/wu+T/FyA=="],
++
++    "@typescript/typescript-openbsd-arm64": ["@typescript/typescript-openbsd-arm64@7.0.2", "", { "os": "openbsd", "cpu": "arm64" }, "sha512-APT8+ClYnuYm1u9+kgGXoMj2VzWzcymwh2gNSQVySHfkRDGOTVkoWLjCmOQSaO+PoqQ57B0flRp9SA+7GnnkzQ=="],
++
++    "@typescript/typescript-openbsd-x64": ["@typescript/typescript-openbsd-x64@7.0.2", "", { "os": "openbsd", "cpu": "x64" }, "sha512-yX7s+Q0Dln0Dt9tEzZsAjXXR/+ytBM7AlglaqyeMPxQszJ1JhlJdZ6jLA+IzldHtflX81em7lDao1xXu+aRRkg=="],
++
++    "@typescript/typescript-sunos-x64": ["@typescript/typescript-sunos-x64@7.0.2", "", { "os": "sunos", "cpu": "x64" }, "sha512-dLJDGaLZ1D4HPQn62u1n8mBDkJREwMsAkCdkwd4Ieqw+x3TUyTsqY0YiBCtE6H6OzzgGk3iuZ3vFWRS+E8/d1g=="],
++
++    "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.0.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-Gyl1Vy6OsWesLzmq+EP0Fb7b4Nid5232AvcA2SFcdYreldpNtYFFofPjnt62y9hQy7VTaZp65ICJjuAQRaVcIQ=="],
++
++    "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
++
++    "@vitejs/plugin-react": ["@vitejs/plugin-react@6.3.1", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.1" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.157.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw=="],
++
+     "@xmldom/xmldom": ["@xmldom/xmldom@0.8.15", "", {}, "sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA=="],
+ 
+     "abbrev": ["abbrev@4.0.0", "", {}, "sha512-a1wflyaL0tHtJSmLSOVybYhy22vRih4eduhhrkcjgrWGnRfrZtovJ2FRjxuTtkkj47O/baf0R86QU5OuYpz8fA=="],
+@@ -127,6 +242,8 @@
+ 
+     "chalk": ["chalk@4.1.2", "", { "dependencies": { "ansi-styles": "^4.1.0", "supports-color": "^7.1.0" } }, "sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA=="],
+ 
++    "chokidar": ["chokidar@5.0.0", "", { "dependencies": { "readdirp": "^5.0.0" } }, "sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw=="],
++
+     "chownr": ["chownr@3.0.0", "", {}, "sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g=="],
+ 
+     "chromium-pickle-js": ["chromium-pickle-js@0.2.0", "", {}, "sha512-1R5Fho+jBq0DDydt+/vHWj5KJNJCKdARKOCwZUen84I5BreWoLqRLANH1U87eJy1tiASPtMnGqJJq0ZsLoRPOw=="],
+@@ -155,6 +272,8 @@
+ 
+     "cross-spawn": ["cross-spawn@7.1.2", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="],
+ 
++    "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
++
+     "debug": ["debug@4.4.3", "", { "dependencies": { "ms": "^2.1.3" }, "peerDependencies": { "supports-color": "*" }, "optionalPeers": ["supports-color"] }, "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="],
+ 
+     "decompress-response": ["decompress-response@6.0.0", "", { "dependencies": { "mimic-response": "^3.1.0" } }, "sha512-aW35yZM6Bb/4oJlZncMH2LCoZtJXTRxES17vE3hoRiowU2kWHaJKFkSBDnDR+cm9J+9QhXmREyIfv0pji9ejCQ=="],
+@@ -167,6 +286,8 @@
+ 
+     "delayed-stream": ["delayed-stream@1.0.0", "", {}, "sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ=="],
+ 
++    "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
++
+     "detect-node": ["detect-node@2.1.0", "", {}, "sha512-T0NIuQpnTvFDATNuHN5roPwSBG83rFsuO+MXXH9/3N1eFbn4wcPjttvjMLEPWJ0RGUYgQE7cGgS3tNxbqCGM7g=="],
+ 
+     "dir-compare": ["dir-compare@4.2.0", "", { "dependencies": { "minimatch": "^3.0.5", "p-limit": "^3.1.0 " } }, "sha512-2xMCmOoMrdQIPHdsTawECdNPwlVFB9zGcz3kuhmBO6U3oU+UQjsue0i8ayLKpgBcm+hcXPMVSGUN9d+pvJ6+VQ=="],
+@@ -231,6 +352,8 @@
+ 
+     "fs.realpath": ["fs.realpath@1.0.0", "", {}, "sha512-OO0pH2lK6a0hZnAdau5ItzHPI6pUlvI7jMVnxUQRtw4owF2wk8lOSabtGDCTP4Ggrg2MbGnWO9X8K1t4+fGMDw=="],
+ 
++    "fsevents": ["fsevents@2.3.3", "", { "os": "darwin", "hasInstallScript": true }, "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw=="],
++
+     "function-bind": ["function-bind@1.1.2", "", {}, "sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA=="],
+ 
+     "get-caller-file": ["get-caller-file@2.0.5", "", {}, "sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg=="],
+@@ -273,12 +396,18 @@
+ 
+     "https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
+ 
++    "immutable": ["immutable@5.2.1", "", {}, "sha512-CgXNM1BhKqpMjFHTyqQSk09OWqzHNJ/U4BdeBgXoBdR2DdgBdOSv131cO1/YMgzopqnka3B/i949UaMLEKUxOA=="],
++
+     "inflight": ["inflight@1.0.6", "", { "dependencies": { "once": "^1.3.0", "wrappy": "1" } }, "sha512-k92I/b08q4wvFscXCLvqfsHCrjrF7yiXsQuIVvVE7N82W3+aqpzuUdBbfhWcy/FZR3/4IgflMgKLOsvPDrGCJA=="],
+ 
+     "inherits": ["inherits@2.0.4", "", {}, "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ=="],
+ 
++    "is-extglob": ["is-extglob@2.1.1", "", {}, "sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ=="],
++
+     "is-fullwidth-code-point": ["is-fullwidth-code-point@3.0.0", "", {}, "sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg=="],
+ 
++    "is-glob": ["is-glob@4.0.3", "", { "dependencies": { "is-extglob": "^2.1.1" } }, "sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg=="],
++
+     "isarray": ["isarray@1.0.0", "", {}, "sha512-VLghIWNM6ELQzo7zwmcg0NmTVyWKYjvIeM83yjp0wRDTmUnrM678fQbcKBo6n2CJEF0szoG//ytg+TKla89ALQ=="],
+ 
+     "isbinaryfile": ["isbinaryfile@5.0.7", "", {}, "sha512-gnWD14Jh3FzS3CPhF0AxNOJ8CxqeblPTADzI38r0wt8ZyQl5edpy75myt08EG2oKvpyiqSqsx+Wkz9vtkbTqYQ=="],
+@@ -305,6 +434,30 @@
+ 
+     "lazy-val": ["lazy-val@1.0.5", "", {}, "sha512-0/BnGCCfyUMkBpeDgWihanIAF9JmZhHBgUhEqzvf+adhNGLoP6TaiI5oF8oyb3I45P+PcnrqihSf01M0l0G5+Q=="],
+ 
++    "lightningcss": ["lightningcss@1.33.0", "", { "dependencies": { "detect-libc": "^2.0.3" }, "optionalDependencies": { "lightningcss-android-arm64": "1.33.0", "lightningcss-darwin-arm64": "1.33.0", "lightningcss-darwin-x64": "1.33.0", "lightningcss-freebsd-x64": "1.33.0", "lightningcss-linux-arm-gnueabihf": "1.33.0", "lightningcss-linux-arm64-gnu": "1.33.0", "lightningcss-linux-arm64-musl": "1.33.0", "lightningcss-linux-x64-gnu": "1.33.0", "lightningcss-linux-x64-musl": "1.33.0", "lightningcss-win32-arm64-msvc": "1.33.0", "lightningcss-win32-x64-msvc": "1.33.0" } }, "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA=="],
++
++    "lightningcss-android-arm64": ["lightningcss-android-arm64@1.33.0", "", { "os": "android", "cpu": "arm64" }, "sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg=="],
++
++    "lightningcss-darwin-arm64": ["lightningcss-darwin-arm64@1.33.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-Sciaz8eenNTKn9b3t7+xr0ipTp9YxKQY4npwQ3mrRuL0BAVHBLyZxofhaKBAVtzmtRZ/zTyo0/to4B1uWG/Djg=="],
++
++    "lightningcss-darwin-x64": ["lightningcss-darwin-x64@1.33.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-Z5UPAxzrjlWNNyGy6i65cJzzvgJ5D3T6wMvs+gWpY9d7qRhANrxqAp6LhxIgZhWEw18RfJTGcRxjuLIBr+m8XQ=="],
++
++    "lightningcss-freebsd-x64": ["lightningcss-freebsd-x64@1.33.0", "", { "os": "freebsd", "cpu": "x64" }, "sha512-QQM/Ti/hQajJwCY+RiWuCZ9sdtI/XQk7nDK5vC8kkdwixezOlDgvDx7+RT+QjK6FcFT4MpsuoBnHIo/O3StRRg=="],
++
++    "lightningcss-linux-arm-gnueabihf": ["lightningcss-linux-arm-gnueabihf@1.33.0", "", { "os": "linux", "cpu": "arm" }, "sha512-N7FVBe6iS24MlM6R/4RBTxGhQheZGs7tiQ9U32UtF75NzP5Q7xWPRqLBCKxlRQRk3rY1jCIPLzx7WzOhuUIRLQ=="],
++
++    "lightningcss-linux-arm64-gnu": ["lightningcss-linux-arm64-gnu@1.33.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-j2v/itmy4HlNxlc6voKXYgBqNi0Ng2LShg4z7GufpEgs05P+2suBVyi9I6YHq5uoVFx9ETin3eCEhLVyXGQnKg=="],
++
++    "lightningcss-linux-arm64-musl": ["lightningcss-linux-arm64-musl@1.33.0", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-yiO5ROMuYQgXbC60yjZU5CYSFZGKXL0HFATXt9mHJn1+zW55oCtMI9NfcVhYLMFDL7gV7oBPon/EmMMGg2OvtQ=="],
++
++    "lightningcss-linux-x64-gnu": ["lightningcss-linux-x64-gnu@1.33.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg=="],
++
++    "lightningcss-linux-x64-musl": ["lightningcss-linux-x64-musl@1.33.0", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw=="],
++
++    "lightningcss-win32-arm64-msvc": ["lightningcss-win32-arm64-msvc@1.33.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-1K+MPfLSFVpphzpdbfkhlWk6wBrTObBzS2T6db10PNOZgR9GoVsAWzwNyuhUYYbTp23j+4RrncfujZ4uAzXvwA=="],
++
++    "lightningcss-win32-x64-msvc": ["lightningcss-win32-x64-msvc@1.33.0", "", { "os": "win32", "cpu": "x64" }, "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA=="],
++
+     "lodash": ["lodash@4.18.1", "", {}, "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="],
+ 
+     "lowercase-keys": ["lowercase-keys@2.0.0", "", {}, "sha512-tqNXrS78oMOE73NMxK4EMLQsQowWf8jKooH9g7xPavRT706R6bkQJ6DY2Te7QukaZsulxa30wQ7bk0pm4XiHmA=="],
+@@ -335,8 +488,14 @@
+ 
+     "ms": ["ms@2.1.3", "", {}, "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="],
+ 
++    "nanoid": ["nanoid@3.3.20", "", { "bin": { "nanoid": "bin/nanoid.cjs" } }, "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ=="],
++
++    "napi-windows-process-start-time": ["napi-windows-process-start-time@0.1.0", "", { "os": "win32", "cpu": [ "x64", "arm64", ] }, "sha512-zHxhzKsIFu3elch3eFw69WEUGc79DFhbc3nD/WEOzWL/pFFLZRW13EHnuO0c+0YjncE5uCaS9ICHxOBXkb6vPw=="],
++
+     "node-abi": ["node-abi@4.43.0", "", { "dependencies": { "semver": "^7.6.3" } }, "sha512-sey5XPoGJ2VBCcwtHhvwSbMMkYvXyvZkn+FjHsoFij3bcWjJRN4+3Zt7GsZOkgZ8J0maJFCWsYtralZDJVQncg=="],
+ 
++    "node-addon-api": ["node-addon-api@7.1.1", "", {}, "sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ=="],
++
+     "node-api-version": ["node-api-version@0.2.1", "", { "dependencies": { "semver": "^7.3.5" } }, "sha512-2xP/IGGMmmSQpI1+O/k72jF/ykvZ89JeuKX3TLJAYPDVLUalrshrLHkeVcCCZqG/eEa635cr8IBYzgnDvM2O8Q=="],
+ 
+     "node-gyp": ["node-gyp@12.4.0", "", { "dependencies": { "env-paths": "^2.2.0", "exponential-backoff": "^3.1.1", "graceful-fs": "^4.2.6", "nopt": "^9.0.0", "proc-log": "^6.0.0", "semver": "^7.3.5", "tar": "^7.5.4", "tinyglobby": "^0.2.12", "undici": "^6.25.0", "which": "^6.0.0" }, "bin": { "node-gyp": "bin/node-gyp.js" } }, "sha512-OMcPNvqTCFUnNaBlmdgq+lfNqY7gTiSmNRDjY3uAXRyudeKZEZxu3CLtjMQrx4zZxCX2b/mpNqTtwuCJgXhHkw=="],
+@@ -369,6 +528,8 @@
+ 
+     "plist": ["plist@3.1.0", "", { "dependencies": { "@xmldom/xmldom": "^0.8.8", "base64-js": "^1.5.1", "xmlbuilder": "^15.1.1" } }, "sha512-uysumyrvkUX0rX/dEVqt8gC3sTBzd4zoWfLeS29nb53imdaXVvLINYXTI2GNqzaMuvacNx4uJQ8+b3zXR0pkgQ=="],
+ 
++    "postcss": ["postcss@8.5.34", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.2.4" } }, "sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw=="],
++
+     "postject": ["postject@1.0.0-alpha.6", "", { "dependencies": { "commander": "^9.4.0" }, "bin": { "postject": "dist/cli.js" } }, "sha512-b9Eb8h2eVqNE8edvKdwqkrY6O7kAwmI8kcnBv1NScolYJbo59XUF0noFq+lxbC1yN20bmC0WBEbDC5H/7ASb0A=="],
+ 
+     "proc-log": ["proc-log@6.1.0", "", {}, "sha512-iG+GYldRf2BQ0UDUAd6JQ/RwzaQy6mXmsk/IzlYyal4A4SNFw54MeH4/tLkF4I5WoWG9SQwuqWzS99jaFQHBuQ=="],
+@@ -389,10 +550,16 @@
+ 
+     "quick-lru": ["quick-lru@5.1.1", "", {}, "sha512-WuyALRjWPDGtt/wzJiadO5AXY+8hZ80hVpe6MyivgraREW751X3SbhRvG3eLKOYN+8VEvqLcf3wdnt44Z4S4SA=="],
+ 
++    "react": ["react@19.3.1", "", {}, "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="],
++
++    "react-dom": ["react-dom@19.3.1", "", { "dependencies": { "scheduler": "^0.28.0" }, "peerDependencies": { "react": "^19.3.1" } }, "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ=="],
++
+     "read-binary-file-arch": ["read-binary-file-arch@1.0.6", "", { "dependencies": { "debug": "^4.3.4" }, "bin": { "read-binary-file-arch": "cli.js" } }, "sha512-BNg9EN3DD3GsDXX7Aa8O4p92sryjkmzYYgmgTAc6CA4uGLEDzFfxOxugu21akOxpcXHiEgsYkC6nPsQvLLLmEg=="],
+ 
+     "readable-stream": ["readable-stream@2.3.8", "", { "dependencies": { "core-util-is": "~1.0.0", "inherits": "~2.0.3", "isarray": "~1.0.0", "process-nextick-args": "~2.0.0", "safe-buffer": "~5.1.1", "string_decoder": "~1.1.1", "util-deprecate": "~1.0.1" } }, "sha512-8p0AUk4XODgIewSi0l8Epjs+EVnWiK7NoDIEGU0HhE7+ZyY8D1IMY7odu5lRrFXGg71L15KG8QrPmum45RTtdA=="],
+ 
++    "readdirp": ["readdirp@5.1.1", "", {}, "sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA=="],
++
+     "require-directory": ["require-directory@2.1.1", "", {}, "sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q=="],
+ 
+     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
+@@ -409,12 +576,18 @@
+ 
+     "roarr": ["roarr@2.15.4", "", { "dependencies": { "boolean": "^3.0.1", "detect-node": "^2.0.4", "globalthis": "^1.0.1", "json-stringify-safe": "^5.0.1", "semver-compare": "^1.0.0", "sprintf-js": "^1.1.2" } }, "sha512-CHhPh+UNHD2GTXNYhPWLnU8ONHdI+5DI+4EYIAOaiD63rHeYlZvyh8P+in5999TTSFgUYuKUAjzRI4mdh/p+2A=="],
+ 
++    "rolldown": ["rolldown@1.3.4", "", { "dependencies": { "@oxc-project/types": "=0.160.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm-eabi": "1.3.4", "@rolldown/binding-android-arm64": "1.3.4", "@rolldown/binding-darwin-arm64": "1.3.4", "@rolldown/binding-darwin-x64": "1.3.4", "@rolldown/binding-freebsd-x64": "1.3.4", "@rolldown/binding-linux-arm-gnueabihf": "1.3.4", "@rolldown/binding-linux-arm64-gnu": "1.3.4", "@rolldown/binding-linux-arm64-musl": "1.3.4", "@rolldown/binding-linux-ppc64-gnu": "1.3.4", "@rolldown/binding-linux-s390x-gnu": "1.3.4", "@rolldown/binding-linux-x64-gnu": "1.3.4", "@rolldown/binding-linux-x64-musl": "1.3.4", "@rolldown/binding-openharmony-arm64": "1.3.4", "@rolldown/binding-wasm32-wasi": "1.3.4", "@rolldown/binding-win32-arm64-msvc": "1.3.4", "@rolldown/binding-win32-x64-msvc": "1.3.4" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-p2rq4bfBmF0M6yaR8+A89fbkBQynZI2fxUW4G07eq9kpctAkpo7q5BZ4X4Mo4XZ7HHROu33cX9PeopUFN6u+2Q=="],
++
+     "safe-buffer": ["safe-buffer@5.1.2", "", {}, "sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g=="],
+ 
+     "sanitize-filename": ["sanitize-filename@1.6.5", "", { "dependencies": { "truncate-utf8-bytes": "^1.0.0" } }, "sha512-+dVApt46/oAFWRP0KBSnYNLRw1peY7o/b12tmpllPNFpjfwkPuZut1+DiKaD9zYx5r2SHwc+XMLSBaDiyUJw3g=="],
+ 
++    "sass": ["sass@1.108.2", "", { "dependencies": { "chokidar": "^5.0.0", "immutable": "^5.1.5", "source-map-js": ">=0.6.2 <2.0.0" }, "optionalDependencies": { "@parcel/watcher": "^2.4.1" }, "bin": { "sass": "sass.js" } }, "sha512-kugK8djotnG9HQRPTOf36asKYlxg8rWWsNLYHOgWDIVOiZQqlRfKBgF4XXM6kfw146kIDMvm57B4GIkvDSyTzA=="],
++
+     "sax": ["sax@1.6.1", "", {}, "sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q=="],
+ 
++    "scheduler": ["scheduler@0.28.0", "", {}, "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="],
++
+     "semver": ["semver@7.7.4", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA=="],
+ 
+     "semver-compare": ["semver-compare@1.0.0", "", {}, "sha512-YM3/ITh2MJ5MtzaM429anh+x2jiLVjqILF4m4oyQB18W7Ggea7BfqdH/wGMK7dDiMghv/6WG7znWMwUDzJiXow=="],
+@@ -431,6 +604,8 @@
+ 
+     "source-map": ["source-map@0.6.1", "", {}, "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="],
+ 
++    "source-map-js": ["source-map-js@1.3.0", "", {}, "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q=="],
++
+     "source-map-support": ["source-map-support@0.5.21", "", { "dependencies": { "buffer-from": "^1.0.0", "source-map": "^0.6.0" } }, "sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w=="],
+ 
+     "sprintf-js": ["sprintf-js@1.1.3", "", {}, "sha512-Oo+0REFV59/rz3gfJNKQiBlwfHaSESl1pcGyABQsnnIfWOFt6JNj5gCog2U6MLZ//IGYD+nA8nI+mTShREReaA=="],
+@@ -467,9 +642,11 @@
+ 
+     "type-fest": ["type-fest@0.13.1", "", {}, "sha512-34R7HTnG0XIJcBSn5XhDd7nNFPRcXYRZrBB2O2jdKqYODldSzBAqzsWoZYYvduky73toYS/ESqxPvkDf/F0XMg=="],
+ 
++    "typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
++
+     "undici": ["undici@7.30.5", "", {}, "sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA=="],
+ 
+-    "undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
++    "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
+ 
+     "universalify": ["universalify@2.0.1", "", {}, "sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw=="],
+ 
+@@ -479,6 +656,8 @@
+ 
+     "util-deprecate": ["util-deprecate@1.0.2", "", {}, "sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw=="],
+ 
++    "vite": ["vite@8.4.1", "", { "dependencies": { "lightningcss": "^1.33.0", "picomatch": "^4.0.7", "postcss": "^8.5.34", "rolldown": "~1.3.4", "tinyglobby": "^0.2.17" }, "optionalDependencies": { "fsevents": "~2.3.3", "napi-windows-process-start-time": "^0.1.0" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "@vitejs/devtools": "^0.7.1 || ^0.8.0", "esbuild": "^0.27.0 || ^0.28.0", "jiti": ">=1.21.0", "less": "^4.0.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "@vitejs/devtools", "esbuild", "jiti", "less", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": { "vite": "bin/vite.js" } }, "sha512-2bl8n3+GkKBKQQR8CZC+t+3NvjWCBNh9S0Dbfu7hr7+Jjeg71jcZk7uKF6mo8GZXjIws+Nl6jhvAfHUO320VuQ=="],
++
+     "webcrypto-core": ["webcrypto-core@1.9.2", "", { "dependencies": { "@peculiar/asn1-schema": "^2.7.0", "@peculiar/json-schema": "^1.1.12", "@peculiar/utils": "^2.0.2", "asn1js": "^3.0.10", "tslib": "^2.8.1" } }, "sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q=="],
+ 
+     "which": ["which@5.0.0", "", { "dependencies": { "isexe": "^3.1.1" }, "bin": { "node-which": "bin/which.js" } }, "sha512-JEdGzHwwkrbWoGOlIHqQ5gtprKGOenpDHpxE9zVR1bWbOtYRyPPHMe9FaP6x61CmNaTThSkb0DAJte5jD+DmzQ=="],
+@@ -515,6 +694,14 @@
+ 
+     "@malept/flatpak-bundler/fs-extra": ["fs-extra@9.1.0", "", { "dependencies": { "at-least-node": "^1.0.0", "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-hcg3ZmepS30/7BSFqRvoo3DOMQu7IjqxO5nCDt+zM9XWjb33Wg7ziNT+Qvqbuc3+gWpzO02JubVyk2G4Zvo1OQ=="],
+ 
++    "@types/cacheable-request/@types/node": ["@types/node@24.19.4", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="],
++
++    "@types/fs-extra/@types/node": ["@types/node@24.19.4", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="],
++
++    "@types/keyv/@types/node": ["@types/node@24.19.4", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="],
++
++    "@types/responselike/@types/node": ["@types/node@24.19.4", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="],
++
+     "app-builder-lib/@electron/get": ["@electron/get@3.1.0", "", { "dependencies": { "debug": "^4.1.1", "env-paths": "^2.2.0", "fs-extra": "^8.1.0", "got": "^11.8.5", "progress": "^2.0.3", "semver": "^6.2.0", "sumchecker": "^3.0.1" }, "optionalDependencies": { "global-agent": "^3.0.0" } }, "sha512-F+nKc0xW+kVbBRhFzaMgPy3KwmuNTYX1fx6+FxxoSnNgwYX6LD7AKBTWkU0MQ6IBoe7dz069CNkR673sPAgkCQ=="],
+ 
+     "clone-response/mimic-response": ["mimic-response@1.0.1", "", {}, "sha512-j5EctnkH7amfV/q5Hgmoal1g2QHFJRraOtmx0JpIqkxhBhI/lJSl1nMpQ45hVarwNETOoWEimndZ4QK0RHxuxQ=="],
+@@ -523,6 +710,8 @@
+ 
+     "dir-compare/minimatch": ["minimatch@3.1.5", "", { "dependencies": { "brace-expansion": "^1.1.7" } }, "sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w=="],
+ 
++    "electron/@types/node": ["@types/node@24.19.4", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="],
++
+     "electron-winstaller/fs-extra": ["fs-extra@7.0.1", "", { "dependencies": { "graceful-fs": "^4.1.2", "jsonfile": "^4.0.0", "universalify": "^0.1.0" } }, "sha512-YJDaCJZEnBmcbw13fvdAM9AwNOJwOzrE4pqMqBq5nFiEqXUqHwlK4B+3pUw6JNvfSPtX05xFHtYy/1ni01eGCw=="],
+ 
+     "filelist/minimatch": ["minimatch@5.1.9", "", { "dependencies": { "brace-expansion": "^2.0.1" } }, "sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw=="],
+@@ -547,6 +736,14 @@
+ 
+     "@electron/universal/minimatch/brace-expansion": ["brace-expansion@2.1.8", "", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig=="],
+ 
++    "@types/cacheable-request/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
++
++    "@types/fs-extra/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
++
++    "@types/keyv/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
++
++    "@types/responselike/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
++
+     "app-builder-lib/@electron/get/env-paths": ["env-paths@2.2.1", "", {}, "sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A=="],
+ 
+     "app-builder-lib/@electron/get/fs-extra": ["fs-extra@8.1.0", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^4.0.0", "universalify": "^0.1.0" } }, "sha512-yhlQgA6mnOJUKOsRUFsgJdQCvkKhcz8tlZG5HBQfReYZy46OwLcY+Zia0mtdHsOo9y/hP+CxMN0TU9QxoOtG4g=="],
+@@ -561,6 +758,8 @@
+ 
+     "electron-winstaller/fs-extra/universalify": ["universalify@0.1.2", "", {}, "sha512-rBJeI5CXAlmy1pV+617WB9J63U6XcazHHF2f2dbJix4XzpUF0RS3Zbj0FGIOCAva5P/d/GBOYaACQ1w+0azUkg=="],
+ 
++    "electron/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
++
+     "filelist/minimatch/brace-expansion": ["brace-expansion@2.1.8", "", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig=="],
+ 
+     "glob/minimatch/brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
+diff --git a/desktop/main.cjs b/desktop/main.cjs
+index a5777dd..707c6c3 100644
+--- a/desktop/main.cjs
++++ b/desktop/main.cjs
+@@ -134,7 +134,7 @@ function createWindow() {
+     webPreferences: { preload: path.join(__dirname, 'preload.cjs') },
+   })
+   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+-  win.loadFile(path.join(__dirname, 'ui', 'index.html'))
++  win.loadFile(path.join(__dirname, 'ui', 'dist', 'index.html'))
+ 
+   // Closing the window signs off first, so the music doesn't keep playing
+   let closing = false
+diff --git a/desktop/package.json b/desktop/package.json
+index 770b947..7e88820 100644
+--- a/desktop/package.json
++++ b/desktop/package.json
+@@ -8,24 +8,51 @@
+   "license": "MIT",
+   "main": "main.cjs",
+   "scripts": {
+-    "start": "electron .",
++    "build:ui": "vite build",
++    "typecheck": "tsc",
++    "start": "bun run build:ui && electron .",
+     "build:engine": "bun build --compile ../src/headless.ts --outfile build/radio-engine",
+-    "dist": "bun run build:engine && electron-builder --linux AppImage"
+-  },
+-  "dependencies": {
+-    "@fontsource/overpass": "^5.0.0"
++    "dist": "bun run build:ui && bun run build:engine && electron-builder --linux AppImage"
+   },
+   "devDependencies": {
++    "@fontsource/overpass": "^5.3.0",
++    "@types/node": "^26.6.11",
++    "@types/react": "^19.3.3",
++    "@types/react-dom": "^19.3.0",
++    "@vitejs/plugin-react": "^6.3.1",
+     "electron": "^45.0.0",
+-    "electron-builder": "^26.0.0"
++    "electron-builder": "^26.0.0",
++    "react": "^19.3.1",
++    "react-dom": "^19.3.1",
++    "sass": "^1.108.2",
++    "typescript": "^7.0.2",
++    "vite": "^8.4.1"
+   },
+-  "trustedDependencies": ["electron"],
++  "trustedDependencies": [
++    "electron"
++  ],
+   "build": {
+     "appId": "local.ai-radio",
+     "publish": null,
+-    "files": ["main.cjs", "preload.cjs", "ui/**", "icon.png"],
+-    "extraResources": [{ "from": "build/radio-engine", "to": "radio-engine" }],
+-    "directories": { "output": "dist" },
+-    "linux": { "icon": "icon.png", "category": "AudioVideo", "artifactName": "AI-Radio.AppImage" }
++    "files": [
++      "main.cjs",
++      "preload.cjs",
++      "ui/dist/**",
++      "icon.png"
++    ],
++    "extraResources": [
++      {
++        "from": "build/radio-engine",
++        "to": "radio-engine"
++      }
++    ],
++    "directories": {
++      "output": "dist"
++    },
++    "linux": {
++      "icon": "icon.png",
++      "category": "AudioVideo",
++      "artifactName": "AI-Radio.AppImage"
++    }
+   }
+ }
+diff --git a/desktop/preload.cjs b/desktop/preload.cjs
+index 77ef052..e45d64a 100644
+--- a/desktop/preload.cjs
++++ b/desktop/preload.cjs
+@@ -9,5 +9,9 @@ contextBridge.exposeInMainWorld('radio', {
+   getConfig: () => ipcRenderer.invoke('getConfig'),
+   saveConfig: config => ipcRenderer.invoke('saveConfig', config),
+   command: (name, id) => ipcRenderer.send('command', { name, id }),
+-  onMessage: handler => ipcRenderer.on('station', (_event, message) => handler(message)),
++  onMessage: handler => {
++    const listener = (_event, message) => handler(message)
++    ipcRenderer.on('station', listener)
++    return () => ipcRenderer.removeListener('station', listener)
++  },
+ })
+diff --git a/desktop/tsconfig.json b/desktop/tsconfig.json
+new file mode 100644
+index 0000000..9f291f2
+--- /dev/null
++++ b/desktop/tsconfig.json
+@@ -0,0 +1,14 @@
++{
++  "compilerOptions": {
++    "target": "ESNext",
++    "module": "ESNext",
++    "moduleResolution": "bundler",
++    "lib": ["ESNext", "DOM", "DOM.Iterable"],
++    "jsx": "react-jsx",
++    "strict": true,
++    "skipLibCheck": true,
++    "noEmit": true,
++    "types": ["vite/client", "node"]
++  },
++  "include": ["ui/src/**/*"]
++}
+diff --git a/desktop/ui/app.js b/desktop/ui/app.js
+deleted file mode 100644
+index 100d7ba..0000000
+--- a/desktop/ui/app.js
++++ /dev/null
+@@ -1,184 +0,0 @@
+-const $ = id => document.getElementById(id)
+-const bridge = window.radio
+-
+-let info = {}
+-let state = 'off' // off | starting | live | closing
+-let paused = false
+-let speaking = false
+-let position = 0
+-let duration = 0
+-let tickedAt = Date.now()
+-let activeSource = null
+-
+-const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
+-
+-function el(tag, text, className) {
+-  const node = document.createElement(tag)
+-  if (text) node.textContent = text
+-  if (className) node.className = className
+-  return node
+-}
+-
+-function log(text, level = 'dim', host) {
+-  const list = $('log')
+-  const follow = list.scrollHeight - list.scrollTop - list.clientHeight < 40
+-  const item = el('li', '', host ? 'spoken' : level)
+-  if (host) item.append(el('b', host))
+-  item.append(text)
+-  list.append(item)
+-  while (list.children.length > 200) list.firstChild.remove()
+-  if (follow) list.scrollTop = list.scrollHeight
+-}
+-
+-function sign(title, artist, image) {
+-  $('title').textContent = title
+-  $('artist').textContent = artist
+-  $('art').hidden = !image
+-  if (image) $('art').src = image
+-}
+-
+-function render() {
+-  const live = state === 'live'
+-  const on = state !== 'off'
+-  $('status').textContent = { off: 'Off air', starting: 'Warming up', live: paused ? 'Paused' : 'On air', closing: 'Signing off' }[state]
+-  $('status').classList.toggle('live', live && !paused)
+-  $('power').hidden = !on
+-  $('power').textContent = 'End show'
+-  $('power').disabled = state === 'closing'
+-  $('live').hidden = !on
+-  $('setup').hidden = on
+-  $('pause').textContent = paused ? 'Resume' : 'Pause'
+-  for (const b of document.querySelectorAll('[data-command]')) b.disabled = !live || speaking
+-  for (const b of document.querySelectorAll('.list button')) {
+-    b.disabled = !live || speaking
+-    b.classList.toggle('active', b.dataset.id === activeSource)
+-  }
+-  $('folder').disabled = on
+-  $('openSettings').disabled = !info.folder || state === 'starting' || state === 'closing'
+-}
+-
+-function fillLists() {
+-  const grouped = info.groups?.length > 0
+-  $('musicTab').textContent = grouped ? 'Genre blocks' : 'Playlists'
+-  const button = (label, detail, command, id) => {
+-    const b = el('button')
+-    b.append(el('span', label), el('small', detail))
+-    b.dataset.id = `${command}:${id}`
+-    b.onclick = () => {
+-      bridge.command(command, id)
+-      if (command !== 'segment') { activeSource = b.dataset.id; render() }
+-    }
+-    return b
+-  }
+-  const sources = grouped ? info.groups : info.playlists ?? []
+-  $('music').replaceChildren(...sources.map(s => button(s.name || s.id, '', grouped ? 'group' : 'playlist', s.id)))
+-  $('segments').replaceChildren(...(info.segments ?? []).map(s =>
+-    button(s.id.replaceAll('_', ' '), s.host, 'segment', s.id)))
+-}
+-
+-async function refresh() {
+-  info = await bridge.info()
+-  if (info.running) {
+-    $('showName').textContent = info.show?.name ?? 'AI Radio'
+-    fillLists()
+-    render()
+-    return
+-  }
+-  const problems = info.folder ? info.problems ?? [] : ['Choose the folder that holds your show.yaml and .env files.']
+-  $('showName').textContent = info.show?.name ?? 'AI Radio'
+-  sign(info.show?.name ?? 'AI Radio', info.show ? `Hosted by ${info.show.host}` : 'Set up your station')
+-  $('problems').replaceChildren(...problems.map(p => el('li', p)))
+-  $('connect').hidden = !(info.folder && info.needsAuth)
+-  $('start').disabled = problems.length > 0 || info.needsAuth !== false
+-  $('folder').textContent = info.folder ? 'Change station folder' : 'Choose station folder'
+-  $('edit').disabled = !info.folder
+-  fillLists()
+-  render()
+-}
+-
+-function goOffAir() {
+-  state = 'off'
+-  paused = speaking = false
+-  position = duration = 0
+-  activeSource = null
+-  $('next').hidden = $('mic').hidden = true
+-  refresh()
+-}
+-
+-bridge.onMessage(m => {
+-  switch (m.type) {
+-    case 'ready': state = 'live'; break
+-    case 'track':
+-      state = 'live'
+-      paused = false
+-      position = 0
+-      duration = m.track.duration_ms
+-      tickedAt = Date.now()
+-      sign(m.track.name, m.track.artists.join(', '), m.track.image)
+-      $('next').hidden = !m.next
+-      if (m.next) $('next').textContent = `Next: ${m.next.name} by ${m.next.artist}`
+-      break
+-    case 'progress': position = m.positionMs; duration = m.durationMs; tickedAt = Date.now(); break
+-    case 'pause': paused = true; break
+-    case 'resume': paused = false; tickedAt = Date.now(); break
+-    case 'queue':
+-      $('next').hidden = !m.next
+-      if (m.next) $('next').textContent = `Next: ${m.next.name} by ${m.next.artist}`
+-      break
+-    case 'group': activeSource = `group:${m.id}`; break
+-    case 'segment:start':
+-      speaking = true
+-      $('mic').hidden = false
+-      $('mic').textContent = `${m.host} is getting ready`
+-      break
+-    case 'segment:done':
+-      speaking = true
+-      $('mic').hidden = false
+-      $('mic').textContent = `${m.host} is on the mic`
+-      log(m.text, 'segment', m.host)
+-      break
+-    case 'segment:end': speaking = false; $('mic').hidden = true; break
+-    case 'log':
+-      if (m.text) log(m.text, m.level)
+-      // A segment that failed to generate never sends segment:end
+-      if (m.level === 'error') { speaking = false; $('mic').hidden = true }
+-      break
+-    case 'fatal': log(m.text, 'error'); break
+-    case 'closing': state = 'closing'; break
+-    case 'stopped': log('The show has ended.'); goOffAir(); return
+-  }
+-  render()
+-})
+-
+-setInterval(() => {
+-  const now = Date.now()
+-  if (state === 'live' && !paused && !speaking) position = Math.min(duration, position + now - tickedAt)
+-  tickedAt = now
+-  $('progress').value = duration ? position / duration : 0
+-  $('elapsed').textContent = clock(position)
+-  $('length').textContent = clock(duration)
+-}, 500)
+-
+-$('start').onclick = () => { state = 'starting'; render(); bridge.start() }
+-$('power').onclick = () => { state = 'closing'; render(); bridge.command('stop') }
+-$('connect').onclick = async () => {
+-  $('connect').disabled = true
+-  $('connect').textContent = 'Finish signing in in your browser'
+-  await bridge.connectSpotify()
+-  $('connect').disabled = false
+-  $('connect').textContent = 'Connect Spotify'
+-  refresh()
+-}
+-$('folder').onclick = async () => { await bridge.chooseFolder(); refresh() }
+-$('edit').onclick = () => bridge.editShow()
+-for (const b of document.querySelectorAll('[data-command]')) b.onclick = () => bridge.command(b.dataset.command)
+-for (const tab of document.querySelectorAll('[role="tab"]')) {
+-  tab.onclick = () => {
+-    for (const other of document.querySelectorAll('[role="tab"]')) {
+-      other.setAttribute('aria-selected', String(other === tab))
+-      $(other.dataset.tab).hidden = other !== tab
+-    }
+-  }
+-}
+-window.addEventListener('focus', () => { if (state === 'off') refresh() })
+-refresh()
+diff --git a/desktop/ui/index.html b/desktop/ui/index.html
+index a5caabd..53a09c0 100644
+--- a/desktop/ui/index.html
++++ b/desktop/ui/index.html
+@@ -4,72 +4,9 @@
+   <meta charset="utf-8">
+   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; font-src 'self'">
+   <title>AI Radio</title>
+-  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/400.css">
+-  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/600.css">
+-  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/800.css">
+-  <link rel="stylesheet" href="style.css">
+ </head>
+ <body>
+-  <header>
+-    <h1 id="showName">AI Radio</h1>
+-    <span id="status" class="status">Off air</span>
+-    <button id="power" class="power" hidden></button>
+-    <button id="openSettings" class="power">Settings</button>
+-  </header>
+-
+-  <section class="sign" aria-live="polite">
+-    <img id="art" alt="" hidden>
+-    <div class="sign-text">
+-      <p id="title" class="title"></p>
+-      <p id="artist" class="artist"></p>
+-    </div>
+-  </section>
+-  <p id="next" class="exit" hidden></p>
+-  <p id="mic" class="mic" hidden></p>
+-
+-  <div id="live">
+-    <progress id="progress" max="1" value="0" aria-label="Song progress"></progress>
+-    <div class="times"><span id="elapsed">0:00</span><span id="length">0:00</span></div>
+-    <div class="transport">
+-      <button data-command="restart" title="Start this song again">Restart</button>
+-      <button data-command="togglePause" id="pause" class="primary">Pause</button>
+-      <button data-command="skip" title="Next song, no host break">Skip</button>
+-      <button data-command="advance" title="Next song with a host break">DJ break</button>
+-    </div>
+-  </div>
+-
+-  <div id="setup" class="setup" hidden>
+-    <ul id="problems"></ul>
+-    <button id="connect" hidden>Connect Spotify</button>
+-    <button id="start" class="primary">Start the show</button>
+-  </div>
+-
+-  <nav role="tablist">
+-    <button role="tab" data-tab="log" aria-selected="true">On air log</button>
+-    <button role="tab" data-tab="music" aria-selected="false" id="musicTab">Playlists</button>
+-    <button role="tab" data-tab="segments" aria-selected="false">Segments</button>
+-  </nav>
+-  <main>
+-    <ol id="log" class="panel"></ol>
+-    <div id="music" class="panel list" hidden></div>
+-    <div id="segments" class="panel list" hidden></div>
+-  </main>
+-
+-  <footer>
+-    <button id="folder">Change station folder</button>
+-    <button id="edit">Edit show.yaml</button>
+-  </footer>
+-
+-  <form id="settings" class="settings" hidden novalidate>
+-    <h2>Settings</h2>
+-    <div id="fields" class="fields"></div>
+-    <p id="saveError" class="save-error" role="alert" hidden></p>
+-    <div class="actions">
+-      <button type="button" id="closeSettings">Close</button>
+-      <button type="submit" id="save" class="primary">Save changes</button>
+-    </div>
+-  </form>
+-  <script src="app.js"></script>
+-  <script src="settings.js"></script>
++  <div id="root"></div>
++  <script type="module" src="./src/main.tsx"></script>
+ </body>
+ </html>
+diff --git a/desktop/ui/settings.js b/desktop/ui/settings.js
+deleted file mode 100644
+index 8644593..0000000
+--- a/desktop/ui/settings.js
++++ /dev/null
+@@ -1,219 +0,0 @@
+-// The settings panel edits a copy of show.yaml; nothing changes until "Save changes".
+-// Uses $, el, bridge and refresh from app.js.
+-let draft = null
+-let saved = ''
+-
+-const TRIGGERS = [
+-  ['show_start', 'When the show starts'],
+-  ['before_song', 'Before songs'],
+-  ['after_song', 'After songs'],
+-  ['interval_minutes', 'On a timer'],
+-  ['group_transition', 'Between genre blocks'],
+-  ['show_end', 'When the show ends'],
+-]
+-const PROVIDERS = [['anthropic', 'Anthropic'], ['openai', 'OpenAI'], ['google', 'Google'], ['deepseek', 'DeepSeek']]
+-
+-/** One labelled input bound to target[key]. Clearing an optional field removes it from the file. */
+-function field(label, target, key, { type = 'text', options, hint, optional, after } = {}) {
+-  const wrap = el('label', '', type === 'checkbox' ? 'field check' : 'field')
+-  const input = el(options ? 'select' : type === 'area' ? 'textarea' : 'input')
+-  if (options) {
+-    for (const [value, text] of options) {
+-      const option = el('option', text)
+-      option.value = value
+-      input.append(option)
+-    }
+-  } else if (type !== 'area') input.type = type
+-  if (type === 'area') input.rows = 4
+-  if (hint) input.placeholder = hint
+-  if (type === 'checkbox') input.checked = Boolean(target[key])
+-  else input.value = target[key] ?? (options ? options[0][0] : '')
+-  input.addEventListener(options || type === 'checkbox' ? 'change' : 'input', () => {
+-    if (type === 'checkbox') target[key] = input.checked || undefined
+-    else if (input.value === '' && optional) delete target[key]
+-    else target[key] = type === 'number' && input.value !== '' ? Number(input.value) : input.value
+-    after?.()
+-  })
+-  wrap.append(el('span', label), input)
+-  return wrap
+-}
+-
+-function section(title, open, ...children) {
+-  const box = el('details')
+-  box.open = open
+-  box.append(el('summary', title), ...children)
+-  return box
+-}
+-
+-function button(text, onClick, className) {
+-  const b = el('button', text, className)
+-  b.type = 'button'
+-  b.onclick = onClick
+-  return b
+-}
+-
+-/** Weather and news switches. Any other tools in the file are left as they are. */
+-function toolFields(segment) {
+-  const nameOf = tool => typeof tool === 'string' ? tool : tool.name
+-  const find = name => (segment.tools ?? []).find(t => nameOf(t) === name)
+-  return ['weather', 'news'].flatMap(name => {
+-    const current = find(name)
+-    const toggle = { on: Boolean(current) }
+-    const flip = () => {
+-      const rest = (segment.tools ?? []).filter(t => nameOf(t) !== name)
+-      segment.tools = toggle.on ? [...rest, name] : rest
+-      if (!segment.tools.length) delete segment.tools
+-      draw()
+-    }
+-    const nodes = [field(name === 'weather' ? 'Include the weather' : 'Include news headlines', toggle, 'on', { type: 'checkbox', after: flip })]
+-    if (current) {
+-      const options = typeof current === 'string' ? { name } : current
+-      // Only switch to the long form once an option is actually filled in
+-      const keep = () => {
+-        segment.tools = segment.tools.map(t => nameOf(t) !== name ? t : Object.keys(options).length > 1 ? options : name)
+-      }
+-      if (name === 'weather') nodes.push(field('Weather location', options, 'location', { optional: true, hint: 'Same as the station', after: keep }))
+-      else {
+-        nodes.push(field('News feed address (RSS)', options, 'url', { optional: true, hint: 'Same as the station', after: keep }))
+-        nodes.push(field('Number of headlines', options, 'count', { type: 'number', optional: true, hint: '5', after: keep }))
+-      }
+-    }
+-    return nodes
+-  })
+-}
+-
+-function segmentCard(segment, index) {
+-  const title = () => segment.id ? segment.id.replaceAll('_', ' ') : 'New segment'
+-  const card = section(title(), openSegments.has(segment))
+-  card.className = 'card'
+-  card.addEventListener('toggle', () => { openSegments[card.open ? 'add' : 'delete'](segment) })
+-  card.append(
+-    field('Name', segment, 'id', { after: () => { card.firstChild.textContent = title() } }),
+-    field('Plays', segment, 'trigger', { options: TRIGGERS, after: draw }),
+-  )
+-  if (segment.trigger === 'before_song' || segment.trigger === 'after_song') {
+-    card.append(field('Every how many songs', segment, 'interval', { type: 'number', optional: true, hint: '1' }))
+-  }
+-  if (segment.trigger === 'interval_minutes') {
+-    card.append(field('Every how many minutes', segment, 'interval_minutes', { type: 'number', optional: true }))
+-  }
+-  card.append(
+-    field('Instructions for the host', segment, 'prompt', { type: 'area' }),
+-    field('Different host name', segment, 'host', { optional: true, hint: draft.show.host }),
+-    field('Different voice ID', segment, 'voice_id', { optional: true, hint: 'Same as the station' }),
+-    ...toolFields(segment),
+-    button('Remove segment', () => { draft.segments.splice(index, 1); draw() }, 'remove'),
+-  )
+-  return card
+-}
+-
+-function playlistRows(list) {
+-  const rows = list.map((playlist, index) => {
+-    const row = el('div', '', 'card')
+-    const link = field('Playlist link or ID', playlist, 'id', {
+-      after: () => {
+-        // Accept a pasted Spotify link or URI and keep only the ID
+-        const match = playlist.id.match(/playlist[/:]([A-Za-z0-9]+)/)
+-        if (match) link.querySelector('input').value = playlist.id = match[1]
+-      },
+-    })
+-    row.append(field('Name', playlist, 'name'), link,
+-      button('Remove playlist', () => { list.splice(index, 1); draw() }, 'remove'))
+-    return row
+-  })
+-  return [...rows, button('Add playlist', () => { list.push({ id: '', name: '' }); draw() })]
+-}
+-
+-const openSegments = new Set()
+-const openSections = new Set(['Station'])
+-
+-function draw() {
+-  const scroll = $('fields').scrollTop
+-  const { show, ai, elevenlabs, spotify } = draft
+-  draft.segments ??= []
+-  const group = (title, ...children) => {
+-    const box = section(title, openSections.has(title), ...children)
+-    box.addEventListener('toggle', () => openSections[box.open ? 'add' : 'delete'](title))
+-    return box
+-  }
+-  const music = spotify.groups?.length
+-    ? [
+-        el('p', 'This station uses genre blocks. Edit their playlists in show.yaml.', 'note'),
+-        field('Songs per block', spotify, 'transition_after_songs', { type: 'number', optional: true }),
+-        field('Minutes per block', spotify, 'transition_after_minutes', { type: 'number', optional: true }),
+-      ]
+-    : playlistRows(spotify.playlists ??= [])
+-
+-  $('fields').replaceChildren(
+-    group('Station',
+-      field('Station name', show, 'name'),
+-      field('Host name', show, 'host'),
+-      field('Tone', show, 'tone'),
+-      field('Style', show, 'style'),
+-      field('Weather location', show, 'location', { optional: true }),
+-      field('News feed address (RSS)', show, 'news_feed', { optional: true }),
+-      field('During timed breaks', show, 'segment_audio', { options: [['pause', 'Pause the music'], ['duck', 'Lower the music (needs librespot)']] }),
+-      field('Lowered volume (0 to 100)', show, 'duck_volume', { type: 'number', optional: true, hint: '15' }),
+-      field('Resume if paused from Spotify', show, 'ignore_external_pause', { type: 'checkbox' }),
+-      field('Custom host instructions', show, 'system_prompt', { type: 'area', optional: true, hint: 'Leave empty to build them from the fields above' }),
+-      field('Own playback device name (needs librespot)', show, 'connect_device_name', { optional: true })),
+-    group('Voice and AI',
+-      field('AI provider', ai, 'provider', { options: PROVIDERS }),
+-      field('AI model', ai, 'model'),
+-      field('ElevenLabs voice ID', elevenlabs, 'voice_id'),
+-      field('ElevenLabs model', elevenlabs, 'model_id')),
+-    group('Music', ...music),
+-    group('Segments', ...draft.segments.map(segmentCard),
+-      button('Add segment', () => {
+-        const segment = { id: '', trigger: 'interval_minutes', interval_minutes: 30, prompt: '' }
+-        draft.segments.push(segment)
+-        openSegments.add(segment)
+-        draw()
+-      })),
+-  )
+-  $('fields').scrollTop = scroll
+-}
+-
+-function showError(text) {
+-  $('saveError').textContent = text
+-  $('saveError').hidden = !text
+-}
+-
+-$('openSettings').onclick = async () => {
+-  const reply = await bridge.getConfig()
+-  openSegments.clear()
+-  $('settings').hidden = false
+-  $('save').textContent = 'Save changes'
+-  showError('')
+-  if (reply.type !== 'config') {
+-    draft = null
+-    $('fields').replaceChildren()
+-    $('save').disabled = true
+-    showError(reply.text)
+-    return
+-  }
+-  draft = reply.config
+-  for (const key of ['show', 'ai', 'elevenlabs', 'spotify']) draft[key] ??= {}
+-  draw()
+-  saved = JSON.stringify(draft)
+-  $('save').disabled = false
+-}
+-
+-$('closeSettings').onclick = () => {
+-  if (draft && JSON.stringify(draft) !== saved && !confirm('Close without saving your changes?')) return
+-  $('settings').hidden = true
+-}
+-
+-$('settings').addEventListener('input', () => { $('save').textContent = 'Save changes' })
+-
+-$('settings').onsubmit = async event => {
+-  event.preventDefault()
+-  $('save').disabled = true
+-  const reply = await bridge.saveConfig(draft)
+-  $('save').disabled = false
+-  if (reply.type !== 'saved') return showError(`Not saved. ${reply.text}`)
+-  saved = JSON.stringify(draft)
+-  $('save').textContent = 'Saved'
+-  showError(reply.problems.length ? `Saved, but: ${reply.problems.join(' ')}` : '')
+-  refresh()
+-}
+diff --git a/desktop/ui/src/App.tsx b/desktop/ui/src/App.tsx
+new file mode 100644
+index 0000000..b9fc899
+--- /dev/null
++++ b/desktop/ui/src/App.tsx
+@@ -0,0 +1,50 @@
++import { useState } from 'react'
++import { useStation } from './hooks/useStation'
++import { Header } from './components/Header/Header'
++import { NowPlaying } from './components/NowPlaying/NowPlaying'
++import { Transport } from './components/Transport/Transport'
++import { SetupPanel } from './components/SetupPanel/SetupPanel'
++import { Tabs, type Tab } from './components/Tabs/Tabs'
++import { OnAirLog } from './components/OnAirLog/OnAirLog'
++import { SourceList } from './components/SourceList/SourceList'
++import { Footer } from './components/Footer/Footer'
++import { Settings } from './components/Settings/Settings'
++
++export function App() {
++  const station = useStation()
++  const [tab, setTab] = useState<Tab>('log')
++  const [settingsOpen, setSettingsOpen] = useState(false)
++  const { info, phase } = station
++  const on = phase !== 'off'
++  const grouped = Boolean(info.groups?.length)
++  const locked = phase !== 'live' || station.speaking
++
++  const sources = (grouped ? info.groups! : info.playlists ?? []).map(s => ({
++    command: grouped ? 'group' as const : 'playlist' as const,
++    id: s.id,
++    label: s.name || s.id,
++  }))
++  const segments = (info.segments ?? []).map(s => ({
++    command: 'segment' as const,
++    id: s.id,
++    label: s.id.replaceAll('_', ' '),
++    detail: s.host,
++  }))
++
++  return (
++    <>
++      <Header station={station} onSettings={() => setSettingsOpen(true)} />
++      <NowPlaying station={station} />
++      {on ? <Transport station={station} /> : <SetupPanel station={station} />}
++      <Tabs active={tab} onSelect={setTab} musicLabel={grouped ? 'Genre blocks' : 'Playlists'} />
++      <main>
++        {/* The log stays mounted so it can keep its scroll position */}
++        <OnAirLog entries={station.log} hidden={tab !== 'log'} />
++        {tab === 'music' && <SourceList items={sources} active={station.activeSource} disabled={locked} onPlay={station.play} />}
++        {tab === 'segments' && <SourceList items={segments} active={null} disabled={locked} onPlay={station.play} />}
++      </main>
++      <Footer station={station} />
++      {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} onSaved={station.refresh} />}
++    </>
++  )
++}
+diff --git a/desktop/ui/src/components/Footer/Footer.module.scss b/desktop/ui/src/components/Footer/Footer.module.scss
+new file mode 100644
+index 0000000..43a9809
+--- /dev/null
++++ b/desktop/ui/src/components/Footer/Footer.module.scss
+@@ -0,0 +1,4 @@
++@use '../../styles/mixins' as *;
++
++.footer { display: flex; justify-content: space-between; }
++.footer .link { @include quiet-button; }
+diff --git a/desktop/ui/src/components/Footer/Footer.tsx b/desktop/ui/src/components/Footer/Footer.tsx
+new file mode 100644
+index 0000000..82ebc41
+--- /dev/null
++++ b/desktop/ui/src/components/Footer/Footer.tsx
+@@ -0,0 +1,21 @@
++import type { Station } from '../../hooks/useStation'
++import styles from './Footer.module.scss'
++
++export function Footer({ station }: { station: Station }) {
++  const { info, phase, refresh } = station
++  const choose = async () => {
++    await window.radio.chooseFolder()
++    await refresh()
++  }
++
++  return (
++    <footer className={styles.footer}>
++      <button className={styles.link} disabled={phase !== 'off'} onClick={choose}>
++        {info.folder ? 'Change station folder' : 'Choose station folder'}
++      </button>
++      <button className={styles.link} disabled={!info.folder} onClick={() => window.radio.editShow()}>
++        Edit show.yaml
++      </button>
++    </footer>
++  )
++}
+diff --git a/desktop/ui/src/components/Header/Header.module.scss b/desktop/ui/src/components/Header/Header.module.scss
+new file mode 100644
+index 0000000..18820d0
+--- /dev/null
++++ b/desktop/ui/src/components/Header/Header.module.scss
+@@ -0,0 +1,7 @@
++@use '../../styles/tokens' as *;
++
++.header { display: flex; align-items: center; gap: 10px; }
++.name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; font-weight: 800; }
++.status { color: $faded; font-size: 13px; }
++.live { color: $amber; font-size: 13px; font-weight: 600; }
++.button { padding: 5px 10px; }
+diff --git a/desktop/ui/src/components/Header/Header.tsx b/desktop/ui/src/components/Header/Header.tsx
+new file mode 100644
+index 0000000..7e8ee59
+--- /dev/null
++++ b/desktop/ui/src/components/Header/Header.tsx
+@@ -0,0 +1,24 @@
++import type { Station } from '../../hooks/useStation'
++import styles from './Header.module.scss'
++
++export function Header({ station, onSettings }: { station: Station; onSettings: () => void }) {
++  const { info, phase, paused } = station
++  const status = { off: 'Off air', starting: 'Warming up', live: paused ? 'Paused' : 'On air', closing: 'Signing off' }[phase]
++
++  return (
++    <header className={styles.header}>
++      <h1 className={styles.name}>{info.show?.name ?? 'AI Radio'}</h1>
++      <span className={phase === 'live' && !paused ? styles.live : styles.status}>{status}</span>
++      {phase !== 'off' && (
++        <button className={styles.button} disabled={phase === 'closing'} onClick={station.stop}>End show</button>
++      )}
++      <button
++        className={styles.button}
++        disabled={!info.folder || phase === 'starting' || phase === 'closing'}
++        onClick={onSettings}
++      >
++        Settings
++      </button>
++    </header>
++  )
++}
+diff --git a/desktop/ui/src/components/NowPlaying/NowPlaying.module.scss b/desktop/ui/src/components/NowPlaying/NowPlaying.module.scss
+new file mode 100644
+index 0000000..e6f68cd
+--- /dev/null
++++ b/desktop/ui/src/components/NowPlaying/NowPlaying.module.scss
+@@ -0,0 +1,49 @@
++@use '../../styles/tokens' as *;
++
++.sign {
++  display: flex;
++  align-items: center;
++  gap: 14px;
++  min-height: 124px;
++  padding: 15px;
++  background: $sign;
++  border-radius: 12px;
++  outline: 2px solid $paint;
++  outline-offset: -6px;
++}
++.art { width: 92px; height: 92px; flex: none; margin-left: 2px; border-radius: 4px; object-fit: cover; }
++.text { min-width: 0; padding: 0 4px; }
++.title {
++  display: -webkit-box;
++  -webkit-box-orient: vertical;
++  -webkit-line-clamp: 3;
++  overflow: hidden;
++  overflow-wrap: anywhere;
++  font-size: 22px;
++  font-weight: 800;
++  line-height: 1.15;
++}
++.artist { margin-top: 5px; font-size: 15px; }
++
++// The next song hangs under the sign like an exit tab
++.exit {
++  align-self: flex-end;
++  max-width: 88%;
++  margin: -10px 14px 0 0;
++  padding: 5px 12px;
++  overflow: hidden;
++  white-space: nowrap;
++  text-overflow: ellipsis;
++  background: $sign;
++  border-radius: 0 0 8px 8px;
++  font-size: 12.5px;
++}
++
++.mic { padding: 6px 10px; background: $amber; color: $asphalt; border-radius: 6px; font-weight: 800; }
++
++// Short windows: shrink the sign so the log keeps some room
++@media (max-height: 640px) {
++  .sign { min-height: 96px; }
++  .art { width: 66px; height: 66px; }
++  .title { font-size: 18px; -webkit-line-clamp: 2; }
++}
+diff --git a/desktop/ui/src/components/NowPlaying/NowPlaying.tsx b/desktop/ui/src/components/NowPlaying/NowPlaying.tsx
+new file mode 100644
+index 0000000..a9e30f4
+--- /dev/null
++++ b/desktop/ui/src/components/NowPlaying/NowPlaying.tsx
+@@ -0,0 +1,23 @@
++import type { Station } from '../../hooks/useStation'
++import styles from './NowPlaying.module.scss'
++
++/** The highway sign, the "next" exit tab under it and the on-air banner. */
++export function NowPlaying({ station }: { station: Station }) {
++  const { info, track, next, mic } = station
++  const title = track?.name ?? info.show?.name ?? 'AI Radio'
++  const artist = track?.artists.join(', ') ?? (info.show ? `Hosted by ${info.show.host}` : 'Set up your station')
++
++  return (
++    <>
++      <section className={styles.sign} aria-live="polite">
++        {track?.image && <img className={styles.art} src={track.image} alt="" />}
++        <div className={styles.text}>
++          <p className={styles.title}>{title}</p>
++          <p className={styles.artist}>{artist}</p>
++        </div>
++      </section>
++      {next && <p className={styles.exit}>Next: {next.name} by {next.artist}</p>}
++      {mic && <p className={styles.mic}>{mic}</p>}
++    </>
++  )
++}
+diff --git a/desktop/ui/src/components/OnAirLog/OnAirLog.module.scss b/desktop/ui/src/components/OnAirLog/OnAirLog.module.scss
+new file mode 100644
+index 0000000..e39a25f
+--- /dev/null
++++ b/desktop/ui/src/components/OnAirLog/OnAirLog.module.scss
+@@ -0,0 +1,15 @@
++@use '../../styles/tokens' as *;
++@use '../../styles/mixins' as *;
++
++.log { @include scroller; list-style: none; user-select: text; }
++
++// Engine messages: time in its own column, so wrapped text stays aligned
++.line { display: flex; gap: 8px; padding: 3px 0; color: $faded; font-size: 12.5px; overflow-wrap: anywhere; }
++.line span { min-width: 0; }
++.warn, .error { color: $amber; }
++
++// What the host said
++.spoken { padding: 7px 0; font-size: 14px; overflow-wrap: anywhere; }
++.byline { display: flex; align-items: baseline; gap: 8px; color: $amber; font-size: 12.5px; }
++
++.time { flex: none; color: $faded; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+diff --git a/desktop/ui/src/components/OnAirLog/OnAirLog.tsx b/desktop/ui/src/components/OnAirLog/OnAirLog.tsx
+new file mode 100644
+index 0000000..87b724b
+--- /dev/null
++++ b/desktop/ui/src/components/OnAirLog/OnAirLog.tsx
+@@ -0,0 +1,33 @@
++import type { LogEntry } from '../../hooks/useStation'
++import { useStickToBottom } from '../../hooks/useStickToBottom'
++import styles from './OnAirLog.module.scss'
++
++const timeOfDay = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
++
++function Stamp({ time }: { time: Date }) {
++  return <time className={styles.time} dateTime={time.toISOString()}>{timeOfDay.format(time)}</time>
++}
++
++export function OnAirLog({ entries, hidden }: { entries: LogEntry[]; hidden: boolean }) {
++  const scroll = useStickToBottom<HTMLOListElement>(entries)
++
++  return (
++    <ol className={styles.log} hidden={hidden} {...scroll}>
++      {entries.length === 0 && <li className={styles.line}>What your host says will show up here.</li>}
++      {entries.map(entry => entry.host ? (
++        <li key={entry.id} className={styles.spoken}>
++          <div className={styles.byline}>
++            <b>{entry.host}</b>
++            <Stamp time={entry.time} />
++          </div>
++          {entry.text}
++        </li>
++      ) : (
++        <li key={entry.id} className={`${styles.line} ${styles[entry.level] ?? ''}`}>
++          <Stamp time={entry.time} />
++          <span>{entry.text}</span>
++        </li>
++      ))}
++    </ol>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/Field.module.scss b/desktop/ui/src/components/Settings/Field.module.scss
+new file mode 100644
+index 0000000..8231e61
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/Field.module.scss
+@@ -0,0 +1,25 @@
++@use '../../styles/tokens' as *;
++
++.field { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; color: $faded; font-size: 12.5px; }
++.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; }
++
++.field input, .field select, .field textarea {
++  width: 100%;
++  padding: 7px 8px;
++  font: 400 14px $font;
++  color: $paint;
++  background: $shoulder;
++  border: 1px solid $line;
++  border-radius: 5px;
++
++  &:focus-visible { outline: 2px solid $amber; }
++}
++.field textarea { resize: vertical; line-height: 1.4; }
++
++.check input {
++  width: 16px;
++  height: 16px;
++  accent-color: $amber;
++
++  &:focus-visible { outline: 2px solid $amber; }
++}
+diff --git a/desktop/ui/src/components/Settings/Field.tsx b/desktop/ui/src/components/Settings/Field.tsx
+new file mode 100644
+index 0000000..f43524d
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/Field.tsx
+@@ -0,0 +1,70 @@
++import styles from './Field.module.scss'
++
++interface Base {
++  label: string
++  hint?: string
++}
++
++interface TextProps extends Base {
++  value: string | number | undefined
++  /** Gets undefined when an optional field is cleared, which removes it from the file. */
++  onChange: (value: string | undefined) => void
++  optional?: boolean
++  type?: 'text' | 'number'
++}
++
++const emptied = (value: string, optional?: boolean) => value === '' && optional ? undefined : value
++
++export function TextField({ label, hint, value, onChange, optional, type = 'text' }: TextProps) {
++  return (
++    <label className={styles.field}>
++      <span>{label}</span>
++      <input type={type} placeholder={hint} value={value ?? ''} onChange={e => onChange(emptied(e.target.value, optional))} />
++    </label>
++  )
++}
++
++export function NumberField({ value, onChange, ...rest }: Base & { value: number | undefined; onChange: (value: number | undefined) => void }) {
++  return (
++    <TextField
++      {...rest}
++      type="number"
++      optional
++      value={value}
++      onChange={text => onChange(text === undefined ? undefined : Number(text))}
++    />
++  )
++}
++
++export function AreaField({ label, hint, value, onChange, optional }: TextProps) {
++  return (
++    <label className={styles.field}>
++      <span>{label}</span>
++      <textarea rows={4} placeholder={hint} value={value ?? ''} onChange={e => onChange(emptied(e.target.value, optional))} />
++    </label>
++  )
++}
++
++export function SelectField({ label, value, options, onChange }: Base & {
++  value: string | undefined
++  options: Array<[string, string]>
++  onChange: (value: string) => void
++}) {
++  return (
++    <label className={styles.field}>
++      <span>{label}</span>
++      <select value={value ?? options[0][0]} onChange={e => onChange(e.target.value)}>
++        {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
++      </select>
++    </label>
++  )
++}
++
++export function CheckField({ label, checked, onChange }: Base & { checked: boolean; onChange: (checked: boolean) => void }) {
++  return (
++    <label className={styles.check}>
++      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
++      <span>{label}</span>
++    </label>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/MusicSection.tsx b/desktop/ui/src/components/Settings/MusicSection.tsx
+new file mode 100644
+index 0000000..b69e7cd
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/MusicSection.tsx
+@@ -0,0 +1,43 @@
++import type { Playlist, ShowConfig } from '../../types'
++import { NumberField, TextField } from './Field'
++import { put, type Update } from './useDraft'
++import styles from './Settings.module.scss'
++
++// Accept a pasted Spotify link or URI and keep only the ID
++const playlistId = (text: string) => text.match(/playlist[/:]([A-Za-z0-9]+)/)?.[1] ?? text
++
++export function MusicSection({ spotify, update }: { spotify: ShowConfig['spotify']; update: Update }) {
++  if (spotify.groups?.length) {
++    return (
++      <>
++        <p className={styles.note}>This station uses genre blocks. Edit their playlists in show.yaml.</p>
++        <NumberField label="Songs per block" value={spotify.transition_after_songs}
++          onChange={v => update(d => put(d.spotify, 'transition_after_songs', v))} />
++        <NumberField label="Minutes per block" value={spotify.transition_after_minutes}
++          onChange={v => update(d => put(d.spotify, 'transition_after_minutes', v))} />
++      </>
++    )
++  }
++
++  const edit = (index: number, key: keyof Playlist, value: string) =>
++    update(d => { (d.spotify.playlists![index] as Playlist)[key] = value })
++
++  return (
++    <>
++      {(spotify.playlists ?? []).map((playlist, i) => (
++        <div key={i} className={styles.playlist}>
++          <TextField label="Name" value={(playlist as Playlist).name} onChange={v => edit(i, 'name', v ?? '')} />
++          <TextField label="Playlist link or ID" value={playlist.id} onChange={v => edit(i, 'id', playlistId(v ?? ''))} />
++          <button type="button" className={styles.remove}
++            onClick={() => update(d => { d.spotify.playlists!.splice(i, 1) })}>
++            Remove playlist
++          </button>
++        </div>
++      ))}
++      <button type="button" className={styles.add}
++        onClick={() => update(d => { (d.spotify.playlists ??= []).push({ id: '', name: '' }) })}>
++        Add playlist
++      </button>
++    </>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/Section.module.scss b/desktop/ui/src/components/Settings/Section.module.scss
+new file mode 100644
+index 0000000..2d008b8
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/Section.module.scss
+@@ -0,0 +1,12 @@
++@use '../../styles/tokens' as *;
++
++.section { padding: 10px 0; border-bottom: 1px solid $line; }
++.card { margin-top: 10px; padding: 8px 10px 10px; border-left: 3px solid $sign; }
++
++.title {
++  cursor: pointer;
++  font-weight: 600;
++
++  &:focus-visible { outline: 2px solid $amber; }
++}
++.section > .title { font-size: 16px; }
+diff --git a/desktop/ui/src/components/Settings/Section.tsx b/desktop/ui/src/components/Settings/Section.tsx
+new file mode 100644
+index 0000000..bdc4d17
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/Section.tsx
+@@ -0,0 +1,20 @@
++import type { ReactNode } from 'react'
++import styles from './Section.module.scss'
++
++interface Props {
++  title: string
++  open: boolean
++  onToggle: (open: boolean) => void
++  card?: boolean
++  children: ReactNode
++}
++
++/** A collapsible group. `card` is the smaller kind used for single segments. */
++export function Section({ title, open, onToggle, card, children }: Props) {
++  return (
++    <details className={card ? styles.card : styles.section} open={open} onToggle={e => onToggle(e.currentTarget.open)}>
++      <summary className={styles.title}>{title}</summary>
++      {children}
++    </details>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/SegmentCard.tsx b/desktop/ui/src/components/Settings/SegmentCard.tsx
+new file mode 100644
+index 0000000..bbc259b
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/SegmentCard.tsx
+@@ -0,0 +1,46 @@
++import type { Segment } from '../../types'
++import { AreaField, NumberField, SelectField, TextField } from './Field'
++import { Section } from './Section'
++import { ToolFields } from './ToolFields'
++import { put } from './useDraft'
++import styles from './Settings.module.scss'
++
++const TRIGGERS: Array<[string, string]> = [
++  ['show_start', 'When the show starts'],
++  ['before_song', 'Before songs'],
++  ['after_song', 'After songs'],
++  ['interval_minutes', 'On a timer'],
++  ['group_transition', 'Between genre blocks'],
++  ['show_end', 'When the show ends'],
++]
++
++interface Props {
++  segment: Segment
++  hostName: string
++  open: boolean
++  onToggle: (open: boolean) => void
++  onEdit: (change: (segment: Segment) => void) => void
++  onRemove: () => void
++}
++
++export function SegmentCard({ segment, hostName, open, onToggle, onEdit, onRemove }: Props) {
++  const set = <K extends keyof Segment>(key: K) => (value: Segment[K] | undefined) => onEdit(s => put(s, key, value))
++  const bySongs = segment.trigger === 'before_song' || segment.trigger === 'after_song'
++
++  return (
++    <Section card title={segment.id ? segment.id.replaceAll('_', ' ') : 'New segment'} open={open} onToggle={onToggle}>
++      <TextField label="Name" value={segment.id} onChange={v => set('id')(v ?? '')} />
++      <SelectField label="Plays" value={segment.trigger} options={TRIGGERS}
++        onChange={v => set('trigger')(v as Segment['trigger'])} />
++      {bySongs && <NumberField label="Every how many songs" hint="1" value={segment.interval} onChange={set('interval')} />}
++      {segment.trigger === 'interval_minutes' && (
++        <NumberField label="Every how many minutes" value={segment.interval_minutes} onChange={set('interval_minutes')} />
++      )}
++      <AreaField label="Instructions for the host" value={segment.prompt} onChange={v => set('prompt')(v ?? '')} />
++      <TextField label="Different host name" hint={hostName} optional value={segment.host} onChange={set('host')} />
++      <TextField label="Different voice ID" hint="Same as the station" optional value={segment.voice_id} onChange={set('voice_id')} />
++      <ToolFields tools={segment.tools ?? []} onChange={tools => set('tools')(tools.length ? tools : undefined)} />
++      <button type="button" className={styles.remove} onClick={onRemove}>Remove segment</button>
++    </Section>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/Settings.module.scss b/desktop/ui/src/components/Settings/Settings.module.scss
+new file mode 100644
+index 0000000..0a1fdbc
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/Settings.module.scss
+@@ -0,0 +1,23 @@
++@use '../../styles/tokens' as *;
++@use '../../styles/mixins' as *;
++
++// Settings covers the whole window
++.settings {
++  position: fixed;
++  inset: 0;
++  display: flex;
++  flex-direction: column;
++  gap: 10px;
++  padding: 14px 16px;
++  background: $asphalt;
++}
++.heading { font-size: 19px; font-weight: 800; }
++.fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
++.actions { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; }
++.error { color: $amber; overflow-wrap: anywhere; }
++
++// Shared by the sections inside the panel
++.playlist { margin-top: 10px; padding: 0 10px 4px; border-left: 3px solid $sign; }
++.note { margin-top: 10px; color: $faded; }
++.add { margin-top: 10px; }
++.fields .remove { @include quiet-button; display: block; margin-top: 10px; text-decoration: underline; }
+diff --git a/desktop/ui/src/components/Settings/Settings.tsx b/desktop/ui/src/components/Settings/Settings.tsx
+new file mode 100644
+index 0000000..b4ae7f9
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/Settings.tsx
+@@ -0,0 +1,122 @@
++import { useEffect, useState, type FormEvent } from 'react'
++import type { Segment } from '../../types'
++import { MusicSection } from './MusicSection'
++import { Section } from './Section'
++import { SegmentCard } from './SegmentCard'
++import { StationSection } from './StationSection'
++import { useDraft } from './useDraft'
++import { VoiceSection } from './VoiceSection'
++import styles from './Settings.module.scss'
++
++// Remembered while the app is open
++const openSections = new Set(['Station'])
++
++let cardCount = 0
++const newKey = () => `card-${++cardCount}`
++
++/** Edits a copy of show.yaml; nothing changes until "Save changes". */
++export function Settings({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
++  const { draft, setDraft, update } = useDraft()
++  const [saved, setSaved] = useState('')
++  const [justSaved, setJustSaved] = useState(false)
++  const [saving, setSaving] = useState(false)
++  const [error, setError] = useState('')
++  const [open, setOpen] = useState(() => new Set(openSections))
++  // A stable key per segment card, so cards keep their open state while being edited
++  const [keys, setKeys] = useState<string[]>([])
++  const changed = draft !== null && JSON.stringify(draft) !== saved
++
++  useEffect(() => {
++    void window.radio.getConfig().then(reply => {
++      if (reply.type !== 'config') return setError(reply.text)
++      const config = reply.config
++      config.show ??= {} as typeof config.show
++      config.ai ??= {} as typeof config.ai
++      config.elevenlabs ??= {} as typeof config.elevenlabs
++      config.spotify ??= {}
++      config.segments ??= []
++      setDraft(config)
++      setSaved(JSON.stringify(config))
++      setKeys(config.segments.map(newKey))
++    })
++  }, [setDraft])
++
++  const toggle = (id: string, isOpen: boolean, remember = false) => {
++    if (remember) openSections[isOpen ? 'add' : 'delete'](id)
++    setOpen(current => {
++      const next = new Set(current)
++      next[isOpen ? 'add' : 'delete'](id)
++      return next
++    })
++  }
++  const group = (title: string) => ({
++    title,
++    open: open.has(title),
++    onToggle: (isOpen: boolean) => toggle(title, isOpen, true),
++  })
++
++  const addSegment = () => {
++    const key = newKey()
++    update(d => { d.segments.push({ id: '', trigger: 'interval_minutes', interval_minutes: 30, prompt: '' } as Segment) })
++    setKeys(current => [...current, key])
++    toggle(key, true)
++  }
++  const removeSegment = (index: number) => {
++    update(d => { d.segments.splice(index, 1) })
++    setKeys(current => current.filter((_, i) => i !== index))
++  }
++
++  const close = () => {
++    if (changed && !confirm('Close without saving your changes?')) return
++    onClose()
++  }
++
++  const save = async (event: FormEvent) => {
++    event.preventDefault()
++    if (!draft) return
++    setSaving(true)
++    const reply = await window.radio.saveConfig(draft)
++    setSaving(false)
++    if (reply.type !== 'saved') return setError(`Not saved. ${reply.text}`)
++    setSaved(JSON.stringify(draft))
++    setJustSaved(true)
++    setError(reply.problems.length ? `Saved, but: ${reply.problems.join(' ')}` : '')
++    onSaved()
++  }
++
++  return (
++    <form className={styles.settings} onSubmit={save} noValidate>
++      <h2 className={styles.heading}>Settings</h2>
++      <div className={styles.fields}>
++        {draft && (
++          <>
++            <Section {...group('Station')}><StationSection show={draft.show} update={update} /></Section>
++            <Section {...group('Voice and AI')}><VoiceSection config={draft} update={update} /></Section>
++            <Section {...group('Music')}><MusicSection spotify={draft.spotify} update={update} /></Section>
++            <Section {...group('Segments')}>
++              {draft.segments.map((segment, i) => (
++                <SegmentCard
++                  key={keys[i]}
++                  segment={segment}
++                  hostName={draft.show.host}
++                  open={open.has(keys[i])}
++                  onToggle={isOpen => toggle(keys[i], isOpen)}
++                  onEdit={change => update(d => change(d.segments[i]))}
++                  onRemove={() => removeSegment(i)}
++                />
++              ))}
++              <button type="button" className={styles.add} onClick={addSegment}>Add segment</button>
++            </Section>
++          </>
++        )}
++      </div>
++      {error && <p className={styles.error} role="alert">{error}</p>}
++      <div className={styles.actions}>
++        <button type="button" onClick={close}>Close</button>
++        <button type="submit" className="primary" disabled={!draft || saving}>
++          {justSaved && !changed ? 'Saved' : 'Save changes'}
++        </button>
++      </div>
++    </form>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/StationSection.tsx b/desktop/ui/src/components/Settings/StationSection.tsx
+new file mode 100644
+index 0000000..444478e
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/StationSection.tsx
+@@ -0,0 +1,45 @@
++import type { ShowConfig } from '../../types'
++import { AreaField, CheckField, NumberField, SelectField, TextField } from './Field'
++import { put, type Update } from './useDraft'
++
++type Show = ShowConfig['show']
++
++export function StationSection({ show, update }: { show: Show; update: Update }) {
++  const set = <K extends keyof Show>(key: K) => (value: Show[K] | undefined) => update(d => put(d.show, key, value))
++
++  return (
++    <>
++      <TextField label="Station name" value={show.name} onChange={set('name')} />
++      <TextField label="Host name" value={show.host} onChange={set('host')} />
++      <TextField label="Tone" value={show.tone} onChange={set('tone')} />
++      <TextField label="Style" value={show.style} onChange={set('style')} />
++      <TextField label="Weather location" optional value={show.location} onChange={set('location')} />
++      <TextField label="News feed address (RSS)" optional value={show.news_feed} onChange={set('news_feed')} />
++      <SelectField
++        label="During timed breaks"
++        value={show.segment_audio}
++        options={[['pause', 'Pause the music'], ['duck', 'Lower the music (needs librespot)']]}
++        onChange={value => set('segment_audio')(value as Show['segment_audio'])}
++      />
++      <NumberField label="Lowered volume (0 to 100)" hint="15" value={show.duck_volume} onChange={set('duck_volume')} />
++      <CheckField
++        label="Resume if paused from Spotify"
++        checked={Boolean(show.ignore_external_pause)}
++        onChange={on => set('ignore_external_pause')(on || undefined)}
++      />
++      <AreaField
++        label="Custom host instructions"
++        hint="Leave empty to build them from the fields above"
++        optional
++        value={show.system_prompt}
++        onChange={set('system_prompt')}
++      />
++      <TextField
++        label="Own playback device name (needs librespot)"
++        optional
++        value={show.connect_device_name}
++        onChange={set('connect_device_name')}
++      />
++    </>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/ToolFields.tsx b/desktop/ui/src/components/Settings/ToolFields.tsx
+new file mode 100644
+index 0000000..0dfa82c
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/ToolFields.tsx
+@@ -0,0 +1,49 @@
++import type { Segment } from '../../types'
++import { CheckField, NumberField, TextField } from './Field'
++
++type Tool = NonNullable<Segment['tools']>[number]
++type Options = { name: string; location?: string; url?: string; count?: number }
++
++const nameOf = (tool: Tool) => typeof tool === 'string' ? tool : (tool as { name?: string }).name
++
++/** Weather and news switches. Any other tools in the file are left as they are. */
++export function ToolFields({ tools, onChange }: { tools: Tool[]; onChange: (tools: Tool[]) => void }) {
++  const find = (name: string) => tools.find(t => nameOf(t) === name)
++
++  const toggle = (name: 'weather' | 'news', on: boolean) => {
++    const rest = tools.filter(t => nameOf(t) !== name)
++    onChange(on ? [...rest, name as Tool] : rest)
++  }
++
++  const option = (name: string, key: keyof Options, value: string | number | undefined) => {
++    const current = find(name)!
++    const next: Record<string, unknown> = typeof current === 'string' ? { name } : { ...(current as object) }
++    if (value === undefined) delete next[key]
++    else next[key] = value
++    // The short form is just the name; use the long one only when there is an option
++    const tool = (Object.keys(next).length > 1 ? next : name) as Tool
++    onChange(tools.map(t => nameOf(t) === name ? tool : t))
++  }
++
++  const weather = find('weather') as Options | string | undefined
++  const news = find('news') as Options | string | undefined
++
++  return (
++    <>
++      <CheckField label="Include the weather" checked={Boolean(weather)} onChange={on => toggle('weather', on)} />
++      {weather && (
++        <TextField label="Weather location" hint="Same as the station" optional
++          value={typeof weather === 'string' ? '' : weather.location} onChange={v => option('weather', 'location', v)} />
++      )}
++      <CheckField label="Include news headlines" checked={Boolean(news)} onChange={on => toggle('news', on)} />
++      {news && (
++        <>
++          <TextField label="News feed address (RSS)" hint="Same as the station" optional
++            value={typeof news === 'string' ? '' : news.url} onChange={v => option('news', 'url', v)} />
++          <NumberField label="Number of headlines" hint="5"
++            value={typeof news === 'string' ? undefined : news.count} onChange={v => option('news', 'count', v)} />
++        </>
++      )}
++    </>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/VoiceSection.tsx b/desktop/ui/src/components/Settings/VoiceSection.tsx
+new file mode 100644
+index 0000000..bd16670
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/VoiceSection.tsx
+@@ -0,0 +1,20 @@
++import type { ShowConfig } from '../../types'
++import { SelectField, TextField } from './Field'
++import type { Update } from './useDraft'
++
++const PROVIDERS: Array<[string, string]> = [['anthropic', 'Anthropic'], ['openai', 'OpenAI'], ['google', 'Google'], ['deepseek', 'DeepSeek']]
++
++export function VoiceSection({ config, update }: { config: ShowConfig; update: Update }) {
++  const { ai, elevenlabs } = config
++  return (
++    <>
++      <SelectField label="AI provider" value={ai.provider} options={PROVIDERS}
++        onChange={v => update(d => { d.ai.provider = v as ShowConfig['ai']['provider'] })} />
++      <TextField label="AI model" value={ai.model} onChange={v => update(d => { d.ai.model = v ?? '' })} />
++      <TextField label="ElevenLabs voice ID" value={elevenlabs.voice_id}
++        onChange={v => update(d => { d.elevenlabs.voice_id = v ?? '' })} />
++      <TextField label="ElevenLabs model" value={elevenlabs.model_id}
++        onChange={v => update(d => { d.elevenlabs.model_id = v ?? '' })} />
++    </>
++  )
++}
+diff --git a/desktop/ui/src/components/Settings/useDraft.ts b/desktop/ui/src/components/Settings/useDraft.ts
+new file mode 100644
+index 0000000..57270e8
+--- /dev/null
++++ b/desktop/ui/src/components/Settings/useDraft.ts
+@@ -0,0 +1,22 @@
++import { useState } from 'react'
++import type { ShowConfig } from '../../types'
++
++/** Changes a private copy of the settings; the original is never mutated. */
++export type Update = (change: (draft: ShowConfig) => void) => void
++
++export function useDraft() {
++  const [draft, setDraft] = useState<ShowConfig | null>(null)
++  const update: Update = change => setDraft(current => {
++    if (!current) return current
++    const next = structuredClone(current)
++    change(next)
++    return next
++  })
++  return { draft, setDraft, update }
++}
++
++/** Sets a key, or removes it when the value is undefined. */
++export function put<T extends object, K extends keyof T>(target: T, key: K, value: T[K] | undefined) {
++  if (value === undefined) delete target[key]
++  else target[key] = value
++}
+diff --git a/desktop/ui/src/components/SetupPanel/SetupPanel.module.scss b/desktop/ui/src/components/SetupPanel/SetupPanel.module.scss
+new file mode 100644
+index 0000000..677dca2
+--- /dev/null
++++ b/desktop/ui/src/components/SetupPanel/SetupPanel.module.scss
+@@ -0,0 +1,5 @@
++@use '../../styles/tokens' as *;
++
++.setup { display: flex; flex-direction: column; gap: 8px; }
++.problems { display: flex; flex-direction: column; gap: 4px; list-style: none; color: $amber; overflow-wrap: anywhere; }
++.setup .button { padding: 11px; font-size: 15px; }
+diff --git a/desktop/ui/src/components/SetupPanel/SetupPanel.tsx b/desktop/ui/src/components/SetupPanel/SetupPanel.tsx
+new file mode 100644
+index 0000000..6ef808c
+--- /dev/null
++++ b/desktop/ui/src/components/SetupPanel/SetupPanel.tsx
+@@ -0,0 +1,37 @@
++import { useState } from 'react'
++import type { Station } from '../../hooks/useStation'
++import styles from './SetupPanel.module.scss'
++
++/** Shown while off air: what still needs fixing, and the start button. */
++export function SetupPanel({ station }: { station: Station }) {
++  const { info, refresh, start } = station
++  const [connecting, setConnecting] = useState(false)
++  const problems = info.folder ? info.problems ?? [] : ['Choose the folder that holds your show.yaml and .env files.']
++
++  const connect = async () => {
++    setConnecting(true)
++    await window.radio.connectSpotify()
++    setConnecting(false)
++    await refresh()
++  }
++
++  return (
++    <div className={styles.setup}>
++      <ul className={styles.problems}>
++        {info.folder !== undefined && problems.map(p => <li key={p}>{p}</li>)}
++      </ul>
++      {info.folder && info.needsAuth && (
++        <button className={styles.button} disabled={connecting} onClick={connect}>
++          {connecting ? 'Finish signing in in your browser' : 'Connect Spotify'}
++        </button>
++      )}
++      <button
++        className={`primary ${styles.button}`}
++        disabled={!info.folder || problems.length > 0 || info.needsAuth !== false}
++        onClick={start}
++      >
++        Start the show
++      </button>
++    </div>
++  )
++}
+diff --git a/desktop/ui/src/components/SourceList/SourceList.module.scss b/desktop/ui/src/components/SourceList/SourceList.module.scss
+new file mode 100644
+index 0000000..154cc7e
+--- /dev/null
++++ b/desktop/ui/src/components/SourceList/SourceList.module.scss
+@@ -0,0 +1,7 @@
++@use '../../styles/tokens' as *;
++@use '../../styles/mixins' as *;
++
++.list { @include scroller; display: flex; flex-direction: column; gap: 6px; }
++.item { display: flex; flex: none; justify-content: space-between; gap: 8px; text-align: left; }
++.active { box-shadow: inset 3px 0 0 $amber; }
++.detail { color: $faded; font-weight: 400; }
+diff --git a/desktop/ui/src/components/SourceList/SourceList.tsx b/desktop/ui/src/components/SourceList/SourceList.tsx
+new file mode 100644
+index 0000000..5873ccd
+--- /dev/null
++++ b/desktop/ui/src/components/SourceList/SourceList.tsx
+@@ -0,0 +1,35 @@
++import type { Command } from '../../types'
++import styles from './SourceList.module.scss'
++
++interface Item {
++  command: Command
++  id: string
++  label: string
++  detail?: string
++}
++
++interface Props {
++  items: Item[]
++  active: string | null
++  disabled: boolean
++  onPlay: (command: Command, id: string) => void
++}
++
++/** The playlist, genre block and segment buttons. */
++export function SourceList({ items, active, disabled, onPlay }: Props) {
++  return (
++    <div className={styles.list}>
++      {items.map(item => (
++        <button
++          key={item.id}
++          className={`${styles.item} ${active === `${item.command}:${item.id}` ? styles.active : ''}`}
++          disabled={disabled}
++          onClick={() => onPlay(item.command, item.id)}
++        >
++          <span>{item.label}</span>
++          <small className={styles.detail}>{item.detail}</small>
++        </button>
++      ))}
++    </div>
++  )
++}
+diff --git a/desktop/ui/src/components/Tabs/Tabs.module.scss b/desktop/ui/src/components/Tabs/Tabs.module.scss
+new file mode 100644
+index 0000000..d1594cb
+--- /dev/null
++++ b/desktop/ui/src/components/Tabs/Tabs.module.scss
+@@ -0,0 +1,12 @@
++@use '../../styles/tokens' as *;
++
++.tabs { display: flex; gap: 16px; border-bottom: 1px solid $line; }
++.tabs .tab {
++  padding: 6px 0;
++  background: none;
++  color: $faded;
++  border-bottom: 2px solid transparent;
++  border-radius: 0;
++
++  &[aria-selected='true'] { color: $paint; border-bottom-color: $paint; }
++}
+diff --git a/desktop/ui/src/components/Tabs/Tabs.tsx b/desktop/ui/src/components/Tabs/Tabs.tsx
+new file mode 100644
+index 0000000..f87e8fb
+--- /dev/null
++++ b/desktop/ui/src/components/Tabs/Tabs.tsx
+@@ -0,0 +1,17 @@
++import styles from './Tabs.module.scss'
++
++export type Tab = 'log' | 'music' | 'segments'
++
++export function Tabs({ active, onSelect, musicLabel }: { active: Tab; onSelect: (tab: Tab) => void; musicLabel: string }) {
++  const tabs: Array<[Tab, string]> = [['log', 'On air log'], ['music', musicLabel], ['segments', 'Segments']]
++
++  return (
++    <nav className={styles.tabs} role="tablist">
++      {tabs.map(([id, label]) => (
++        <button key={id} role="tab" aria-selected={active === id} className={styles.tab} onClick={() => onSelect(id)}>
++          {label}
++        </button>
++      ))}
++    </nav>
++  )
++}
+diff --git a/desktop/ui/src/components/Transport/ProgressBar.module.scss b/desktop/ui/src/components/Transport/ProgressBar.module.scss
+new file mode 100644
+index 0000000..2949f64
+--- /dev/null
++++ b/desktop/ui/src/components/Transport/ProgressBar.module.scss
+@@ -0,0 +1,21 @@
++@use '../../styles/tokens' as *;
++
++// Progress is the lane marking: dashed road, solid amber behind you
++.bar {
++  appearance: none;
++  display: block;
++  width: 100%;
++  height: 5px;
++  border: 0;
++
++  &::-webkit-progress-bar { background: repeating-linear-gradient(90deg, $lane 0 14px, transparent 14px 24px); }
++  &::-webkit-progress-value { background: $amber; }
++}
++.times {
++  display: flex;
++  justify-content: space-between;
++  margin: 4px 0 8px;
++  color: $faded;
++  font-size: 12px;
++  font-variant-numeric: tabular-nums;
++}
+diff --git a/desktop/ui/src/components/Transport/ProgressBar.tsx b/desktop/ui/src/components/Transport/ProgressBar.tsx
+new file mode 100644
+index 0000000..4a06d81
+--- /dev/null
++++ b/desktop/ui/src/components/Transport/ProgressBar.tsx
+@@ -0,0 +1,43 @@
++import { useEffect, useState } from 'react'
++import styles from './ProgressBar.module.scss'
++
++const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
++
++interface Props {
++  progress: { positionMs: number; durationMs: number }
++  running: boolean
++}
++
++/** Counts forward between the engine's position reports. */
++export function ProgressBar({ progress, running }: Props) {
++  const [position, setPosition] = useState(progress.positionMs)
++
++  useEffect(() => setPosition(progress.positionMs), [progress])
++
++  useEffect(() => {
++    if (!running) return
++    let last = Date.now()
++    const timer = setInterval(() => {
++      const now = Date.now()
++      const elapsed = now - last
++      last = now
++      setPosition(p => Math.min(progress.durationMs, p + elapsed))
++    }, 500)
++    return () => clearInterval(timer)
++  }, [running, progress.durationMs])
++
++  return (
++    <>
++      <progress
++        className={styles.bar}
++        max={1}
++        value={progress.durationMs ? position / progress.durationMs : 0}
++        aria-label="Song progress"
++      />
++      <div className={styles.times}>
++        <span>{clock(position)}</span>
++        <span>{clock(progress.durationMs)}</span>
++      </div>
++    </>
++  )
++}
+diff --git a/desktop/ui/src/components/Transport/Transport.module.scss b/desktop/ui/src/components/Transport/Transport.module.scss
+new file mode 100644
+index 0000000..cc3d71a
+--- /dev/null
++++ b/desktop/ui/src/components/Transport/Transport.module.scss
+@@ -0,0 +1 @@
++.buttons { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 6px; }
+diff --git a/desktop/ui/src/components/Transport/Transport.tsx b/desktop/ui/src/components/Transport/Transport.tsx
+new file mode 100644
+index 0000000..0454f05
+--- /dev/null
++++ b/desktop/ui/src/components/Transport/Transport.tsx
+@@ -0,0 +1,21 @@
++import type { Station } from '../../hooks/useStation'
++import { ProgressBar } from './ProgressBar'
++import styles from './Transport.module.scss'
++
++export function Transport({ station }: { station: Station }) {
++  const { phase, paused, speaking, progress } = station
++  const disabled = phase !== 'live' || speaking
++  const send = window.radio.command
++
++  return (
++    <div>
++      <ProgressBar progress={progress} running={phase === 'live' && !paused && !speaking} />
++      <div className={styles.buttons}>
++        <button disabled={disabled} onClick={() => send('restart')} title="Start this song again">Restart</button>
++        <button disabled={disabled} onClick={() => send('togglePause')} className="primary">{paused ? 'Resume' : 'Pause'}</button>
++        <button disabled={disabled} onClick={() => send('skip')} title="Next song, no host break">Skip</button>
++        <button disabled={disabled} onClick={() => send('advance')} title="Next song with a host break">DJ break</button>
++      </div>
++    </div>
++  )
++}
+diff --git a/desktop/ui/src/hooks/useStation.ts b/desktop/ui/src/hooks/useStation.ts
+new file mode 100644
+index 0000000..c35de11
+--- /dev/null
++++ b/desktop/ui/src/hooks/useStation.ts
+@@ -0,0 +1,138 @@
++import { useCallback, useEffect, useReducer } from 'react'
++import type { Command, Info, LogLevel, StationMessage, Track } from '../types'
++
++export interface LogEntry {
++  id: number
++  time: Date
++  text: string
++  level: LogLevel
++  host?: string // set for lines the host spoke
++}
++
++export type Phase = 'off' | 'starting' | 'live' | 'closing'
++
++interface State {
++  info: Info
++  phase: Phase
++  paused: boolean
++  speaking: boolean
++  mic: string | null
++  track: Track | null
++  next: Track | null
++  progress: { positionMs: number; durationMs: number }
++  activeSource: string | null
++  log: LogEntry[]
++}
++
++type Line = Omit<LogEntry, 'id'>
++
++type Action =
++  | { type: 'info'; info: Info }
++  | { type: 'engine'; message: StationMessage; line: Line | null }
++  | { type: 'phase'; phase: Phase }
++  | { type: 'source'; source: string }
++
++const MAX_LINES = 200
++const silent = { speaking: false, mic: null }
++const offAir = {
++  ...silent,
++  phase: 'off' as Phase,
++  paused: false,
++  track: null,
++  next: null,
++  progress: { positionMs: 0, durationMs: 0 },
++  activeSource: null,
++}
++const initial: State = { ...offAir, info: {}, log: [] }
++
++/** The log line a message should add, stamped with the time it arrived. */
++function lineFor(m: StationMessage): Line | null {
++  const time = new Date()
++  switch (m.type) {
++    case 'segment:done': return { time, level: 'info', text: m.text, host: m.host }
++    case 'log': return m.text ? { time, level: m.level, text: m.text } : null
++    case 'fatal': return { time, level: 'error', text: m.text }
++    case 'stopped': return { time, level: 'dim', text: 'The show has ended.' }
++    default: return null
++  }
++}
++
++function apply(state: State, m: StationMessage): State {
++  switch (m.type) {
++    case 'ready': return { ...state, phase: 'live' }
++    case 'track':
++      return {
++        ...state, phase: 'live', paused: false, track: m.track, next: m.next,
++        progress: { positionMs: 0, durationMs: m.track.duration_ms },
++      }
++    case 'queue': return { ...state, next: m.next }
++    case 'progress': return { ...state, progress: { positionMs: m.positionMs, durationMs: m.durationMs } }
++    case 'pause': return { ...state, paused: true }
++    case 'resume': return { ...state, paused: false }
++    case 'group': return { ...state, activeSource: `group:${m.id}` }
++    case 'segment:start': return { ...state, speaking: true, mic: `${m.host} is getting ready` }
++    case 'segment:done': return { ...state, speaking: true, mic: `${m.host} is on the mic` }
++    case 'segment:end': return { ...state, ...silent }
++    // A segment that failed to generate never sends segment:end
++    case 'log': return m.level === 'error' ? { ...state, ...silent } : state
++    case 'closing': return { ...state, phase: 'closing' }
++    case 'stopped': return { ...state, ...offAir }
++    default: return state
++  }
++}
++
++function reducer(state: State, action: Action): State {
++  switch (action.type) {
++    case 'info': return { ...state, info: action.info }
++    case 'phase': return { ...state, phase: action.phase }
++    case 'source': return { ...state, activeSource: action.source }
++    case 'engine': {
++      const next = apply(state, action.message)
++      if (!action.line) return next
++      const id = (state.log.at(-1)?.id ?? 0) + 1
++      return { ...next, log: [...state.log, { ...action.line, id }].slice(-MAX_LINES) }
++    }
++  }
++}
++
++/** Turns engine messages into state, and offers the actions the window can take. */
++export function useStation() {
++  const [state, dispatch] = useReducer(reducer, initial)
++
++  const refresh = useCallback(async () => {
++    dispatch({ type: 'info', info: await window.radio.info() })
++  }, [])
++
++  useEffect(() => {
++    const unsubscribe = window.radio.onMessage(message => {
++      dispatch({ type: 'engine', message, line: lineFor(message) })
++      if (message.type === 'stopped') void refresh()
++    })
++    void refresh()
++    return unsubscribe
++  }, [refresh])
++
++  // Pick up edits made to the files while the window was in the background
++  useEffect(() => {
++    if (state.phase !== 'off') return
++    window.addEventListener('focus', refresh)
++    return () => window.removeEventListener('focus', refresh)
++  }, [state.phase, refresh])
++
++  const start = () => {
++    dispatch({ type: 'phase', phase: 'starting' })
++    void window.radio.start()
++  }
++  const stop = () => {
++    dispatch({ type: 'phase', phase: 'closing' })
++    window.radio.command('stop')
++  }
++  const play = (command: Command, id: string) => {
++    window.radio.command(command, id)
++    if (command !== 'segment') dispatch({ type: 'source', source: `${command}:${id}` })
++  }
++
++  return { ...state, refresh, start, stop, play }
++}
++
++export type Station = ReturnType<typeof useStation>
+diff --git a/desktop/ui/src/hooks/useStickToBottom.ts b/desktop/ui/src/hooks/useStickToBottom.ts
+new file mode 100644
+index 0000000..d149b83
+--- /dev/null
++++ b/desktop/ui/src/hooks/useStickToBottom.ts
+@@ -0,0 +1,37 @@
++import { useEffect, useLayoutEffect, useRef } from 'react'
++
++/**
++ * Keeps a scrolling list on its newest entry until the reader scrolls up.
++ * Only the reader moving upwards releases it, so a banner appearing, a long
++ * message or a hidden tab can't switch following off by accident.
++ */
++export function useStickToBottom<T extends HTMLElement>(content: unknown) {
++  const ref = useRef<T>(null)
++  const following = useRef(true)
++  const lastTop = useRef(0)
++
++  const settle = () => {
++    const list = ref.current
++    if (!list || list.clientHeight === 0) return // hidden
++    list.scrollTop = following.current ? list.scrollHeight : lastTop.current
++  }
++
++  const onScroll = () => {
++    const list = ref.current
++    if (!list || list.clientHeight === 0) return
++    if (list.scrollHeight - list.scrollTop - list.clientHeight < 8) following.current = true
++    else if (list.scrollTop < lastTop.current) following.current = false
++    lastTop.current = list.scrollTop
++  }
++
++  useLayoutEffect(settle, [content]) // new entries
++
++  useEffect(() => {
++    // The list changing size: layout around it moved, or its tab was reopened
++    const observer = new ResizeObserver(settle)
++    observer.observe(ref.current!)
++    return () => observer.disconnect()
++  }, [])
++
++  return { ref, onScroll }
++}
+diff --git a/desktop/ui/src/main.tsx b/desktop/ui/src/main.tsx
+new file mode 100644
+index 0000000..b74f90b
+--- /dev/null
++++ b/desktop/ui/src/main.tsx
+@@ -0,0 +1,9 @@
++import { StrictMode } from 'react'
++import { createRoot } from 'react-dom/client'
++import '@fontsource/overpass/400.css'
++import '@fontsource/overpass/600.css'
++import '@fontsource/overpass/800.css'
++import './styles/global.scss'
++import { App } from './App'
++
++createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+diff --git a/desktop/ui/src/styles/_mixins.scss b/desktop/ui/src/styles/_mixins.scss
+new file mode 100644
+index 0000000..c3b1afb
+--- /dev/null
++++ b/desktop/ui/src/styles/_mixins.scss
+@@ -0,0 +1,15 @@
++@use 'tokens' as *;
++
++// A button that looks like plain text
++@mixin quiet-button {
++  background: none;
++  color: $faded;
++  font-weight: 400;
++  padding: 4px 0;
++}
++
++// Full-height flex child that scrolls its own content
++@mixin scroller {
++  height: 100%;
++  overflow-y: auto;
++}
+diff --git a/desktop/ui/src/styles/_tokens.scss b/desktop/ui/src/styles/_tokens.scss
+new file mode 100644
+index 0000000..11ae202
+--- /dev/null
++++ b/desktop/ui/src/styles/_tokens.scss
+@@ -0,0 +1,12 @@
++// A night-time cab: asphalt, one green guide sign, amber only when the mic is live.
++$asphalt: #22252a;
++$shoulder: #2d3137;
++$paint: #f1f3f0;
++$faded: #a3abb3;
++$sign: #00664a;
++$amber: #ffb81c;
++$line: #454a52;
++$lane: #6b727a;
++
++// Overpass descends from US highway signage lettering
++$font: Overpass, system-ui, sans-serif;
+diff --git a/desktop/ui/src/styles/global.scss b/desktop/ui/src/styles/global.scss
+new file mode 100644
+index 0000000..54c0005
+--- /dev/null
++++ b/desktop/ui/src/styles/global.scss
+@@ -0,0 +1,40 @@
++// Page-wide basics only. Anything belonging to one component lives beside it.
++@use 'tokens' as *;
++
++:root { color-scheme: dark; }
++* { box-sizing: border-box; margin: 0; padding: 0; }
++[hidden] { display: none !important; }
++
++body {
++  background: $asphalt;
++  color: $paint;
++  font: 400 14px/1.4 $font;
++  overflow: hidden;
++}
++
++#root {
++  height: 100vh;
++  display: flex;
++  flex-direction: column;
++  gap: 10px;
++  padding: 14px 16px 8px;
++}
++
++button {
++  font: 600 13px $font;
++  color: $paint;
++  background: $shoulder;
++  border: 0;
++  border-radius: 6px;
++  padding: 8px 10px;
++  cursor: pointer;
++
++  &:hover:not(:disabled) { filter: brightness(1.2); }
++  &:disabled { opacity: .4; cursor: default; }
++  &:focus-visible { outline: 2px solid $amber; outline-offset: 2px; }
++
++  &.primary { background: $paint; color: $asphalt; }
++}
++
++// The area under the tabs takes whatever height is left
++main { flex: 1; min-height: 0; }
+diff --git a/desktop/ui/src/types.ts b/desktop/ui/src/types.ts
+new file mode 100644
+index 0000000..aa33b34
+--- /dev/null
++++ b/desktop/ui/src/types.ts
+@@ -0,0 +1,60 @@
++/** What passes between the window and the engine (see src/headless.ts). */
++import type { ShowConfig } from '../../../src/config'
++
++export type { ShowConfig }
++export type Segment = ShowConfig['segments'][number]
++export type Playlist = { id: string; name?: string }
++
++export interface Track {
++  name: string
++  artist: string
++  artists: string[]
++  duration_ms: number
++  image?: string
++}
++
++export interface Info {
++  folder?: string | null
++  running?: boolean
++  needsAuth?: boolean
++  problems?: string[]
++  show?: { name: string; host: string } | null
++  playlists?: Playlist[]
++  groups?: Array<{ id: string; name: string }>
++  segments?: Array<{ id: string; host: string }>
++}
++
++export type LogLevel = 'dim' | 'info' | 'success' | 'warn' | 'error'
++
++export type StationMessage =
++  | { type: 'ready' | 'pause' | 'resume' | 'closing' | 'stopped' }
++  | { type: 'track'; track: Track; next: Track | null }
++  | { type: 'queue'; next: Track | null }
++  | { type: 'progress'; positionMs: number; durationMs: number }
++  | { type: 'group'; id: string }
++  | { type: 'segment:start'; id: string; host: string }
++  | { type: 'segment:done'; id: string; host: string; text: string }
++  | { type: 'segment:end'; id: string }
++  | { type: 'log'; level: LogLevel; text: string }
++  | { type: 'fatal'; text: string }
++
++export type ConfigReply = { type: 'config'; config: ShowConfig } | { type: 'fatal'; text: string }
++export type SaveReply = { type: 'saved'; problems: string[] } | { type: 'fatal'; text: string }
++
++export type Command = 'togglePause' | 'skip' | 'advance' | 'restart' | 'playlist' | 'group' | 'segment' | 'stop'
++
++declare global {
++  interface Window {
++    radio: {
++      info(): Promise<Info>
++      chooseFolder(): Promise<void>
++      editShow(): Promise<void>
++      connectSpotify(): Promise<void>
++      start(): Promise<void>
++      getConfig(): Promise<ConfigReply>
++      saveConfig(config: ShowConfig): Promise<SaveReply>
++      command(name: Command, id?: string): void
++      onMessage(handler: (message: StationMessage) => void): () => void
++    }
++  }
++}
+diff --git a/desktop/ui/style.css b/desktop/ui/style.css
+deleted file mode 100644
+index ec0772e..0000000
+--- a/desktop/ui/style.css
++++ /dev/null
+@@ -1,117 +0,0 @@
+-/* A night-time cab: asphalt, one green guide sign, amber only when the mic is live.
+-   Overpass descends from US highway signage lettering. */
+-:root {
+-  --asphalt: #22252a;
+-  --shoulder: #2d3137;
+-  --paint: #f1f3f0;
+-  --faded: #a3abb3;
+-  --sign: #00664a;
+-  --amber: #ffb81c;
+-  color-scheme: dark;
+-}
+-* { box-sizing: border-box; margin: 0; padding: 0; }
+-[hidden] { display: none !important; }
+-body {
+-  height: 100vh; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 8px;
+-  background: var(--asphalt); color: var(--paint);
+-  font: 400 14px/1.4 Overpass, system-ui, sans-serif; overflow: hidden;
+-}
+-button {
+-  font: 600 13px Overpass, system-ui, sans-serif; color: var(--paint); background: var(--shoulder);
+-  border: 0; border-radius: 6px; padding: 8px 10px; cursor: pointer;
+-}
+-button:hover:not(:disabled) { filter: brightness(1.2); }
+-button:disabled { opacity: .4; cursor: default; }
+-button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+-button.primary { background: var(--paint); color: var(--asphalt); }
+-
+-header { display: flex; align-items: center; gap: 10px; }
+-h1 { font-size: 19px; font-weight: 800; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+-.status { color: var(--faded); font-size: 13px; }
+-.status.live { color: var(--amber); font-weight: 600; }
+-.power { padding: 5px 10px; }
+-
+-.sign {
+-  display: flex; align-items: center; gap: 14px; min-height: 124px; padding: 15px;
+-  background: var(--sign); border-radius: 12px;
+-  outline: 2px solid var(--paint); outline-offset: -6px;
+-}
+-.sign img { width: 92px; height: 92px; border-radius: 4px; object-fit: cover; flex: none; margin-left: 2px; }
+-.sign-text { min-width: 0; padding: 0 4px; }
+-.title {
+-  font-size: 22px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere;
+-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+-}
+-.artist { margin-top: 5px; font-size: 15px; }
+-
+-/* The next song hangs under the sign like an exit tab */
+-.exit {
+-  align-self: flex-end; max-width: 88%; margin: -10px 14px 0 0; padding: 5px 12px;
+-  background: var(--sign); border-radius: 0 0 8px 8px; font-size: 12.5px;
+-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+-}
+-.mic { background: var(--amber); color: var(--asphalt); font-weight: 800; border-radius: 6px; padding: 6px 10px; }
+-
+-/* Progress is the lane marking: dashed road, solid amber behind you */
+-progress { appearance: none; display: block; width: 100%; height: 5px; border: 0; }
+-progress::-webkit-progress-bar {
+-  background: repeating-linear-gradient(90deg, #6b727a 0 14px, transparent 14px 24px);
+-}
+-progress::-webkit-progress-value { background: var(--amber); }
+-.times { display: flex; justify-content: space-between; margin: 4px 0 8px; color: var(--faded); font-size: 12px; font-variant-numeric: tabular-nums; }
+-.transport { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 6px; }
+-
+-.setup { display: flex; flex-direction: column; gap: 8px; }
+-.setup ul { list-style: none; color: var(--amber); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+-.setup button { padding: 11px; font-size: 15px; }
+-
+-nav { display: flex; gap: 16px; border-bottom: 1px solid #454a52; }
+-nav button { background: none; border-radius: 0; padding: 6px 0; color: var(--faded); border-bottom: 2px solid transparent; }
+-nav button[aria-selected="true"] { color: var(--paint); border-bottom-color: var(--paint); }
+-
+-main { flex: 1; min-height: 0; }
+-.panel { height: 100%; overflow-y: auto; }
+-#log { list-style: none; user-select: text; }
+-#log li { padding: 3px 0; color: var(--faded); font-size: 12.5px; overflow-wrap: anywhere; }
+-#log li.spoken { color: var(--paint); font-size: 14px; padding: 7px 0; }
+-#log li.spoken b { display: block; color: var(--amber); font-size: 12.5px; }
+-#log li.warn, #log li.error { color: var(--amber); }
+-#log:empty::after { content: "What your host says will show up here."; color: var(--faded); }
+-
+-.list { display: flex; flex-direction: column; gap: 6px; }
+-.list button { text-align: left; flex: none; display: flex; justify-content: space-between; gap: 8px; }
+-.list small { color: var(--faded); font-weight: 400; }
+-.list button.active { box-shadow: inset 3px 0 0 var(--amber); }
+-
+-footer { display: flex; justify-content: space-between; }
+-footer button { background: none; color: var(--faded); font-weight: 400; padding: 4px 0; }
+-
+-/* Short windows: shrink the sign so the log keeps some room */
+-@media (max-height: 640px) {
+-  .sign { min-height: 96px; }
+-  .sign img { width: 66px; height: 66px; }
+-  .title { font-size: 18px; -webkit-line-clamp: 2; }
+-}
+-
+-/* Settings covers the whole window */
+-.settings { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: var(--asphalt); }
+-h2 { font-size: 19px; font-weight: 800; }
+-.fields { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+-.fields > details { border-bottom: 1px solid #454a52; padding: 10px 0; }
+-summary { cursor: pointer; font-weight: 600; }
+-.fields > details > summary { font-size: 16px; }
+-.field { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; font-size: 12.5px; color: var(--faded); }
+-.field.check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; color: var(--paint); }
+-input, select, textarea {
+-  font: 400 14px Overpass, system-ui, sans-serif; color: var(--paint); background: var(--shoulder);
+-  border: 1px solid #454a52; border-radius: 5px; padding: 7px 8px; width: 100%;
+-}
+-textarea { resize: vertical; line-height: 1.4; }
+-input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--amber); }
+-input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--amber); }
+-.card { margin-top: 10px; padding: 8px 10px 10px; border-left: 3px solid var(--sign); }
+-.fields button { margin-top: 10px; }
+-.fields button.remove { display: block; background: none; padding: 4px 0; color: var(--faded); font-weight: 400; text-decoration: underline; }
+-.note { margin-top: 10px; color: var(--faded); }
+-.save-error { color: var(--amber); overflow-wrap: anywhere; }
+-.actions { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; }
+diff --git a/desktop/vite.config.ts b/desktop/vite.config.ts
+new file mode 100644
+index 0000000..6dcc0e1
+--- /dev/null
++++ b/desktop/vite.config.ts
+@@ -0,0 +1,9 @@
++import { defineConfig } from 'vite'
++import react from '@vitejs/plugin-react'
++
++export default defineConfig({
++  root: 'ui',
++  base: './', // the app loads the page from disk
++  plugins: [react()],
++  build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
++})

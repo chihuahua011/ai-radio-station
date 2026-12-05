@@ -1,0 +1,49 @@
+@use '../../styles/tokens' as *;
+
+.sign {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 124px;
+  padding: 15px;
+  background: $sign;
+  border-radius: 12px;
+  outline: 2px solid $paint;
+  outline-offset: -6px;
+}
+.art { width: 92px; height: 92px; flex: none; margin-left: 2px; border-radius: 4px; object-fit: cover; }
+.text { min-width: 0; padding: 0 4px; }
+.title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.artist { margin-top: 5px; font-size: 15px; }
+
+// The next song hangs under the sign like an exit tab
+.exit {
+  align-self: flex-end;
+  max-width: 88%;
+  margin: -10px 14px 0 0;
+  padding: 5px 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: $sign;
+  border-radius: 0 0 8px 8px;
+  font-size: 12.5px;
+}
+
+.mic { padding: 6px 10px; background: $amber; color: $asphalt; border-radius: 6px; font-weight: 800; }
+
+// Short windows: shrink the sign so the log keeps some room
+@media (max-height: 640px) {
+  .sign { min-height: 96px; }
+  .art { width: 66px; height: 66px; }
+  .title { font-size: 18px; -webkit-line-clamp: 2; }
+}

@@ -9,5 +9,9 @@ contextBridge.exposeInMainWorld('radio', {
   getConfig: () => ipcRenderer.invoke('getConfig'),
   saveConfig: config => ipcRenderer.invoke('saveConfig', config),
   command: (name, id) => ipcRenderer.send('command', { name, id }),
-  onMessage: handler => ipcRenderer.on('station', (_event, message) => handler(message)),
+  onMessage: handler => {
+    const listener = (_event, message) => handler(message)
+    ipcRenderer.on('station', listener)
+    return () => ipcRenderer.removeListener('station', listener)
+  },
 })
