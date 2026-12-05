@@ -21,6 +21,7 @@ export interface RadioEventMap {
   track: [{ track: Track; next: Track | null }]
   pause: []
   resume: []
+  progress: [{ positionMs: number; durationMs: number }]
   'segment:start': [{ id: string }]
   'segment:done': [{ id: string; text: string; preGenerated: boolean }]
   'segment:end': [{ id: string }]
@@ -389,7 +390,7 @@ export class RadioStation extends EventEmitter {
       } else {
         await this.spotify.pause(this.targetDeviceId)
         await this.executeSegment(segment)
-        await this.spotify.resume(this.targetDeviceId)
+        if (!this.isUserPaused) await this.spotify.resume(this.targetDeviceId)
       }
     } catch (err) {
       this.log('error', `Segment run failed: ${(err as Error).message}`)
@@ -804,6 +805,10 @@ export class RadioStation extends EventEmitter {
 
         if (state === null) return // API error — can't determine state, skip cycle
 
+        if (state.item) {
+          this.emit('progress', { positionMs: state.progress_ms ?? 0, durationMs: state.item.duration_ms })
+        }
+
         if (!state.is_playing) {
           if (this.isUserPaused) return // expected — user paused
 
@@ -839,6 +844,7 @@ export class RadioStation extends EventEmitter {
               this.lastKnownIsPlaying = false
               if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
               if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
+              this.emit('pause')
             }
           }
           return
@@ -1066,7 +1072,7 @@ interface SpotifyItem {
   uri: string
   name: string
   artists: Array<{ name: string }>
-  album: { name: string }
+  album: { name: string; images?: Array<{ url: string }> }
   duration_ms: number
 }
 
@@ -1079,6 +1085,7 @@ function mapStateItem(item: SpotifyItem): Track {
     artists: item.artists.map(a => a.name),
     album: item.album.name,
     duration_ms: item.duration_ms,
+    image: item.album.images?.[0]?.url,
   }
 }
 

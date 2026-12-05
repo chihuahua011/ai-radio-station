@@ -14,3 +14,6 @@ show.yaml
 
 # Ignore AI-generated content and related files
 .claude/
+# Desktop app build output
+desktop/build/
+desktop/dist/

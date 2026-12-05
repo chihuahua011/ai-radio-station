@@ -363,3 +363,18 @@ Options:
   --device <name>     Target a specific Spotify Connect device
   --help, -h          Show help
 ```
+
+---
+
+## Desktop app (Linux)
+
+A compact window for the station, in `desktop/`. Install `mpg123` (or ffmpeg) first.
+
+```bash
+bun install                 # in the project root
+cd desktop && bun install
+bun start                   # run from source
+bun run dist                # build dist/AI-Radio.AppImage
+```
+
+On first launch, choose the folder that holds your `show.yaml` and `.env`.

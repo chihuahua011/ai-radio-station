@@ -1,0 +1,2082 @@
+diff --git a/.gitignore b/.gitignore
+index 407b136..c715e19 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -13,4 +13,7 @@ show.yaml
+ *.show.yaml
+ 
+ # Ignore AI-generated content and related files
+-.claude/
+\ No newline at end of file
++.claude/
++# Desktop app build output
++desktop/build/
++desktop/dist/
+diff --git a/README.md b/README.md
+index e198941..ebe6088 100644
+--- a/README.md
++++ b/README.md
+@@ -363,3 +363,18 @@ Options:
+   --device <name>     Target a specific Spotify Connect device
+   --help, -h          Show help
+ ```
++
++---
++
++## Desktop app (Linux)
++
++A compact window for the station, in `desktop/`. Install `mpg123` (or ffmpeg) first.
++
++```bash
++bun install                 # in the project root
++cd desktop && bun install
++bun start                   # run from source
++bun run dist                # build dist/AI-Radio.AppImage
++```
++
++On first launch, choose the folder that holds your `show.yaml` and `.env`.
+diff --git a/desktop/bun.lock b/desktop/bun.lock
+new file mode 100644
+index 0000000..037d8db
+--- /dev/null
++++ b/desktop/bun.lock
+@@ -0,0 +1,584 @@
++{
++  "lockfileVersion": 2,
++  "configVersion": 1,
++  "workspaces": {
++    "": {
++      "name": "ai-radio-desktop",
++      "dependencies": {
++        "@fontsource/overpass": "^5.0.0",
++      },
++      "devDependencies": {
++        "electron": "^45.0.0",
++        "electron-builder": "^26.0.0",
++      },
++    },
++  },
++  "trustedDependencies": [
++    "electron",
++  ],
++  "packages": {
++    "@electron-internal/extract-zip": ["@electron-internal/extract-zip@1.0.11", "", {}, "sha512-CJnEAEpghOV29cBCQCLUptZOwW4ttzFuSvGsRHwSbbSb03C/mo5crmt8Q3dpS1AC2L/KtYS3I1R+DSAHaUzZjA=="],
++
++    "@electron/asar": ["@electron/asar@3.4.1", "", { "dependencies": { "commander": "^5.0.0", "glob": "^7.1.6", "minimatch": "^3.0.4" }, "bin": { "asar": "bin/asar.js" } }, "sha512-i4/rNPRS84t0vSRa2HorerGRXWyF4vThfHesw0dmcWHp+cspK743UanA0suA5Q5y8kzY2y6YKrvbIUn69BCAiA=="],
++
++    "@electron/fuses": ["@electron/fuses@1.8.0", "", { "dependencies": { "chalk": "^4.1.1", "fs-extra": "^9.0.1", "minimist": "^1.2.5" }, "bin": { "electron-fuses": "dist/bin.js" } }, "sha512-zx0EIq78WlY/lBb1uXlziZmDZI4ubcCXIMJ4uGjXzZW0nS19TjSPeXPAjzzTmKQlJUZm0SbmZhPKP7tuQ1SsEw=="],
++
++    "@electron/get": ["@electron/get@5.1.0", "", { "dependencies": { "debug": "^4.1.1", "env-paths": "^3.0.0", "graceful-fs": "^4.2.11", "progress": "^2.0.3", "semver": "^7.6.3", "sumchecker": "^3.0.1" }, "optionalDependencies": { "undici": "^7.24.4" } }, "sha512-3kSBtG8ObcTVfXanm5vVJ6UnBLEVmVsRk1M+vGqCuMBV+XLCbJYuWQful+yIy0GQDsSlK0kHEriEHn7SPk4EnA=="],
++
++    "@electron/notarize": ["@electron/notarize@2.5.0", "", { "dependencies": { "debug": "^4.1.1", "fs-extra": "^9.0.1", "promise-retry": "^2.0.1" } }, "sha512-jNT8nwH1f9X5GEITXaQ8IF/KdskvIkOFfB2CvwumsveVidzpSc+mvhhTMdAGSYF3O+Nq49lJ7y+ssODRXu06+A=="],
++
++    "@electron/osx-sign": ["@electron/osx-sign@1.3.3", "", { "dependencies": { "compare-version": "^0.1.2", "debug": "^4.3.4", "fs-extra": "^10.0.0", "isbinaryfile": "^4.0.8", "minimist": "^1.2.6", "plist": "^3.0.5" }, "bin": { "electron-osx-flat": "bin/electron-osx-flat.js", "electron-osx-sign": "bin/electron-osx-sign.js" } }, "sha512-KZ8mhXvWv2rIEgMbWZ4y33bDHyUKMXnx4M0sTyPNK/vcB81ImdeY9Ggdqy0SWbMDgmbqyQ+phgejh6V3R2QuSg=="],
++
++    "@electron/rebuild": ["@electron/rebuild@4.2.1", "", { "dependencies": { "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.1.1", "node-abi": "^4.2.0", "node-api-version": "^0.2.1", "node-gyp": "^12.2.0", "read-binary-file-arch": "^1.0.6" }, "bin": { "electron-rebuild": "lib/cli.js" } }, "sha512-IS4pG3BysRrCLJ8xTAfvg+IQDbiUoAzdJy2SfjcYKnLDy5DpCdjnPdhS5Zf5UMfrkB24xu0KC+TqcOxg+eG+6w=="],
++
++    "@electron/universal": ["@electron/universal@2.0.3", "", { "dependencies": { "@electron/asar": "^3.3.1", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "dir-compare": "^4.2.0", "fs-extra": "^11.1.1", "minimatch": "^9.0.3", "plist": "^3.1.0" } }, "sha512-Wn9sPYIVFRFl5HmwMJkARCCf7rqK/EurkfQ/rJZ14mHP3iYTjZSIOSVonEAnhWeAXwtw7zOekGRlc6yTtZ0t+g=="],
++
++    "@electron/windows-sign": ["@electron/windows-sign@1.2.2", "", { "dependencies": { "cross-dirname": "^0.1.0", "debug": "^4.3.4", "fs-extra": "^11.1.1", "minimist": "^1.2.8", "postject": "^1.0.0-alpha.6" }, "bin": { "electron-windows-sign": "bin/electron-windows-sign.js" } }, "sha512-dfZeox66AvdPtb2lD8OsIIQh12Tp0GNCRUDfBHIKGpbmopZto2/A8nSpYYLoedPIHpqkeblZ/k8OV0Gy7PYuyQ=="],
++
++    "@fontsource/overpass": ["@fontsource/overpass@5.3.0", "", {}, "sha512-601DJ9xb8+8XbxAS05+lkh9cW6wc4TnXL2vhQBUN6PrtE/mQTgxqrqac7rXkthyJO7c3KMHOpl9Tt0sRql1p5Q=="],
++
++    "@isaacs/fs-minipass": ["@isaacs/fs-minipass@4.0.1", "", { "dependencies": { "minipass": "^7.0.4" } }, "sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w=="],
++
++    "@malept/cross-spawn-promise": ["@malept/cross-spawn-promise@2.0.0", "", { "dependencies": { "cross-spawn": "^7.0.1" } }, "sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg=="],
++
++    "@malept/flatpak-bundler": ["@malept/flatpak-bundler@0.4.0", "", { "dependencies": { "debug": "^4.1.1", "fs-extra": "^9.0.0", "lodash": "^4.17.15", "tmp-promise": "^3.0.2" } }, "sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q=="],
++
++    "@noble/hashes": ["@noble/hashes@1.8.0", "", {}, "sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A=="],
++
++    "@peculiar/asn1-schema": ["@peculiar/asn1-schema@2.11.1", "", { "dependencies": { "@peculiar/utils": "^2.0.2", "asn1js": "^3.0.10", "tslib": "^2.8.1" } }, "sha512-jaU9OaCcbZUdyXx9hMETZB9xoNmxTGjOGFqd3cOwKFkpKnyKd9WxF3uqj4PvX4cyOMP9bSdHg5YyML2qtx/d/g=="],
++
++    "@peculiar/json-schema": ["@peculiar/json-schema@1.1.12", "", { "dependencies": { "tslib": "^2.0.0" } }, "sha512-coUfuoMeIB7B8/NMekxaDzLhaYmp0HZNPEjYRm9goRou8UZIC3z21s0sL9AWoCw4EG876QyO3kYrc61WNF9B/w=="],
++
++    "@peculiar/utils": ["@peculiar/utils@2.0.3", "", { "dependencies": { "tslib": "^2.8.1" } }, "sha512-+oL3HPFRIZ1St2K50lWCXiioIgSoxzz7R1J3uF6neO2yl1sgmpgY6XXJH4BdpoDkMWznQTeYF6oWNDZLCdQ4eQ=="],
++
++    "@peculiar/webcrypto": ["@peculiar/webcrypto@1.7.2", "", { "dependencies": { "@peculiar/asn1-schema": "^2.7.0", "@peculiar/json-schema": "^1.1.12", "@peculiar/utils": "^2.0.2", "tslib": "^2.8.1", "webcrypto-core": "^1.9.2" } }, "sha512-ktTSACRJ5WdpfjHjFT2EWJQQPacGv1cPCDfEbdmpAHOxdFiYqPe4lfnXGA3D8Dg9/0kHPYSvyRlgujIOVlTdvQ=="],
++
++    "@sindresorhus/is": ["@sindresorhus/is@4.6.0", "", {}, "sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw=="],
++
++    "@szmarczak/http-timer": ["@szmarczak/http-timer@4.0.6", "", { "dependencies": { "defer-to-connect": "^2.0.0" } }, "sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w=="],
++
++    "@types/cacheable-request": ["@types/cacheable-request@6.0.3", "", { "dependencies": { "@types/http-cache-semantics": "*", "@types/keyv": "^3.1.4", "@types/node": "*", "@types/responselike": "^1.0.0" } }, "sha512-IQ3EbTzGxIigb1I3qPZc1rWJnH0BmSKv5QYTalEwweFvyBDLSAe24zP0le/hyi7ecGfZVlIVAg4BZqb8WBwKqw=="],
++
++    "@types/debug": ["@types/debug@4.1.13", "", { "dependencies": { "@types/ms": "*" } }, "sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw=="],
++
++    "@types/fs-extra": ["@types/fs-extra@9.0.13", "", { "dependencies": { "@types/node": "*" } }, "sha512-nEnwB++1u5lVDM2UI4c1+5R+FYaKfaAzS4OococimjVm3nQw3TuzH5UNsocrcTBbhnerblyHj4A49qXbIiZdpA=="],
++
++    "@types/http-cache-semantics": ["@types/http-cache-semantics@4.2.0", "", {}, "sha512-L3LgimLHXtGkWikKnsPg0/VFx9OGZaC+eN1u4r+OB1XRqH3meBIAVC2zr1WdMH+RHmnRkqliQAOHNJ/E0j/e0Q=="],
++
++    "@types/keyv": ["@types/keyv@3.1.4", "", { "dependencies": { "@types/node": "*" } }, "sha512-BQ5aZNSCpj7D6K2ksrRCTmKRLEpnPvWDiLPfoGyhZ++8YtiK9d/3DBKPJgry359X/P1PfruyYwvnvwFjuEiEIg=="],
++
++    "@types/ms": ["@types/ms@2.1.0", "", {}, "sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA=="],
++
++    "@types/node": ["@types/node@24.19.4", "", { "dependencies": { "undici-types": ">=7.24.0 <7.24.7" } }, "sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="],
++
++    "@types/responselike": ["@types/responselike@1.0.3", "", { "dependencies": { "@types/node": "*" } }, "sha512-H/+L+UkTV33uf49PH5pCAUBVPNj2nDBXTN+qS1dOwyyg24l3CcicicCA7ca+HMvJBZcFgl5r8e+RR6elsb4Lyw=="],
++
++    "@xmldom/xmldom": ["@xmldom/xmldom@0.8.15", "", {}, "sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA=="],
++
++    "abbrev": ["abbrev@4.0.0", "", {}, "sha512-a1wflyaL0tHtJSmLSOVybYhy22vRih4eduhhrkcjgrWGnRfrZtovJ2FRjxuTtkkj47O/baf0R86QU5OuYpz8fA=="],
++
++    "agent-base": ["agent-base@7.1.4", "", {}, "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ=="],
++
++    "ajv": ["ajv@8.20.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="],
++
++    "ansi-regex": ["ansi-regex@5.0.1", "", {}, "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ=="],
++
++    "ansi-styles": ["ansi-styles@4.3.0", "", { "dependencies": { "color-convert": "^2.0.1" } }, "sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg=="],
++
++    "app-builder-lib": ["app-builder-lib@26.18.0", "", { "dependencies": { "@electron/asar": "3.4.1", "@electron/fuses": "^1.8.0", "@electron/get": "^3.0.0", "@electron/notarize": "2.5.0", "@electron/osx-sign": "1.3.3", "@electron/rebuild": "^4.2.1", "@electron/universal": "2.0.3", "@malept/flatpak-bundler": "^0.4.0", "@noble/hashes": "^1.8.0", "@peculiar/webcrypto": "^1.7.1", "@types/fs-extra": "9.0.13", "ajv": "^8.18.0", "asn1js": "^3.0.10", "async-exit-hook": "^2.0.1", "builder-util": "26.16.0", "builder-util-runtime": "9.7.0", "chromium-pickle-js": "^0.2.0", "ci-info": "4.3.1", "debug": "^4.3.4", "dotenv": "^16.4.5", "dotenv-expand": "^11.0.6", "ejs": "^3.1.8", "electron-publish": "26.18.0", "fs-extra": "^10.1.0", "hosted-git-info": "^4.1.0", "isbinaryfile": "^5.0.0", "jiti": "^2.4.2", "js-yaml": "^4.1.0", "json5": "^2.2.3", "lazy-val": "^1.0.5", "minimatch": "^10.2.5", "pkijs": "^3.4.0", "plist": "3.1.0", "proper-lockfile": "^4.1.2", "resedit": "^1.7.0", "semver": "~7.7.3", "tar": "^7.5.7", "temp-file": "^3.4.0", "tiny-async-pool": "1.3.0", "unzipper": "^0.12.3", "which": "^5.0.0" }, "peerDependencies": { "dmg-builder": "26.18.0", "electron-builder-squirrel-windows": "26.18.0" } }, "sha512-lx+KkuCSZHcbECf4R3IAcC9VOFk0+cMUwljO63s5y8yqS1Lw0sRGmjPaWsPwP3zv3ohZYbMhUvjXeiQXXZhJXA=="],
++
++    "argparse": ["argparse@2.0.1", "", {}, "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="],
++
++    "asn1js": ["asn1js@3.1.0", "", { "dependencies": { "pvtsutils": "^1.3.6", "pvutils": "^1.2.0", "tslib": "^2.8.1" } }, "sha512-HWYi1THkOqguCiO+vwj09ZkQFD2kKEsejYHAYCtX0D80WVdoDnvRc9IukXX/jeb0T9NRWJnRtqwdbHltnFjwXA=="],
++
++    "async": ["async@3.2.6", "", {}, "sha512-htCUDlxyyCLMgaM3xXg0C0LW2xqfuQ6p05pCEIsXuyQ+a1koYKTuBMzRNwmybfLgvJDMd0r1LTn4+E0Ti6C2AA=="],
++
++    "async-exit-hook": ["async-exit-hook@2.0.1", "", {}, "sha512-NW2cX8m1Q7KPA7a5M2ULQeZ2wR5qI5PAbw5L0UOMxdioVk9PMZ0h1TmyZEkPYrCvYjDlFICusOu1dlEKAAeXBw=="],
++
++    "asynckit": ["asynckit@0.4.0", "", {}, "sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q=="],
++
++    "at-least-node": ["at-least-node@1.0.0", "", {}, "sha512-+q/t7Ekv1EDY2l6Gda6LLiX14rU9TV20Wa3ofeQmwPFZbOMo9DXrLbOjFaaclkXKWidIaopwAObQDqwWtGUjqg=="],
++
++    "aws4": ["aws4@1.13.2", "", {}, "sha512-lHe62zvbTB5eEABUVi/AwVh0ZKY9rMMDhmm+eeyuuUQbQ3+J+fONVQOZyj+DdrvD4BY33uYniyRJ4UJIaSKAfw=="],
++
++    "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
++
++    "base64-js": ["base64-js@1.5.1", "", {}, "sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA=="],
++
++    "bluebird": ["bluebird@3.7.2", "", {}, "sha512-XpNj6GDQzdfW+r2Wnn7xiSAd7TM3jzkxGXBGTtWKuSXv1xUV+azxAm8jdWZN06QTQk+2N2XB9jRDkvbmQmcRtg=="],
++
++    "boolean": ["boolean@3.2.0", "", {}, "sha512-d0II/GO9uf9lfUHH2BQsjxzRJZBdsjgsBiW4BvhWk/3qoKwQFjIDVN19PfX8F2D/r9PCMTtLWjYVCFrpeYUzsw=="],
++
++    "brace-expansion": ["brace-expansion@5.1.2", "", { "dependencies": { "balanced-match": "^4.0.2" } }, "sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw=="],
++
++    "buffer-from": ["buffer-from@1.1.2", "", {}, "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="],
++
++    "builder-util": ["builder-util@26.16.0", "", { "dependencies": { "@types/debug": "^4.1.6", "builder-util-runtime": "9.7.0", "chalk": "^4.1.2", "cross-spawn": "^7.0.6", "debug": "^4.3.4", "fs-extra": "^10.1.0", "http-proxy-agent": "^7.0.0", "https-proxy-agent": "^7.0.0", "js-yaml": "^4.1.0", "sanitize-filename": "^1.6.3", "source-map-support": "^0.5.19", "stat-mode": "^1.0.0", "temp-file": "^3.4.0", "tiny-async-pool": "1.3.0" } }, "sha512-RLyJhB7Si3YkzKR9ubQslWuXW3Vhs3CGe1i+SeixBZ0qTd1mk3XBmssvY22TlB6CS5blyko8Gu1JzpYk8UkYAg=="],
++
++    "builder-util-runtime": ["builder-util-runtime@9.7.0", "", { "dependencies": { "debug": "^4.3.4", "sax": "^1.2.4" } }, "sha512-g/kR520giAFYkSXTzcmF3kqQq7wi8F6N6SzeDgZrqTBN+VHdmgWOyTdD1yD7AATDId/yXLvuP34CxW46/BwCdw=="],
++
++    "bytestreamjs": ["bytestreamjs@2.0.1", "", {}, "sha512-U1Z/ob71V/bXfVABvNr/Kumf5VyeQRBEm6Txb0PQ6S7V5GpBM3w4Cbqz/xPDicR5tN0uvDifng8C+5qECeGwyQ=="],
++
++    "cacheable-lookup": ["cacheable-lookup@5.0.4", "", {}, "sha512-2/kNscPhpcxrOigMZzbiWF7dz8ilhb/nIHU3EyZiXWXpeq/au8qJ8VhdftMkty3n7Gj6HIGalQG8oiBNB3AJgA=="],
++
++    "cacheable-request": ["cacheable-request@7.0.4", "", { "dependencies": { "clone-response": "^1.0.2", "get-stream": "^5.1.0", "http-cache-semantics": "^4.0.0", "keyv": "^4.0.0", "lowercase-keys": "^2.0.0", "normalize-url": "^6.0.1", "responselike": "^2.0.0" } }, "sha512-v+p6ongsrp0yTGbJXjgxPow2+DL93DASP4kXCDKb8/bwRtt9OEF3whggkkDkGNzgcWy2XaF4a8nZglC7uElscg=="],
++
++    "call-bind-apply-helpers": ["call-bind-apply-helpers@1.0.2", "", { "dependencies": { "es-errors": "^1.3.0", "function-bind": "^1.1.2" } }, "sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ=="],
++
++    "chalk": ["chalk@4.1.2", "", { "dependencies": { "ansi-styles": "^4.1.0", "supports-color": "^7.1.0" } }, "sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA=="],
++
++    "chownr": ["chownr@3.0.0", "", {}, "sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g=="],
++
++    "chromium-pickle-js": ["chromium-pickle-js@0.2.0", "", {}, "sha512-1R5Fho+jBq0DDydt+/vHWj5KJNJCKdARKOCwZUen84I5BreWoLqRLANH1U87eJy1tiASPtMnGqJJq0ZsLoRPOw=="],
++
++    "ci-info": ["ci-info@4.3.1", "", {}, "sha512-Wdy2Igu8OcBpI2pZePZ5oWjPC38tmDVx5WKUXKwlLYkA0ozo85sLsLvkBbBn/sZaSCMFOGZJ14fvW9t5/d7kdA=="],
++
++    "cliui": ["cliui@8.0.1", "", { "dependencies": { "string-width": "^4.2.0", "strip-ansi": "^6.0.1", "wrap-ansi": "^7.0.0" } }, "sha512-BSeNnyus75C4//NQ9gQt1/csTXyo/8Sb+afLAkzAptFuMsod9HFokGNudZpi/oQV73hnVK+sR+5PVRMd+Dr7YQ=="],
++
++    "clone-response": ["clone-response@1.0.3", "", { "dependencies": { "mimic-response": "^1.0.0" } }, "sha512-ROoL94jJH2dUVML2Y/5PEDNaSHgeOdSDicUyS7izcF63G6sTc/FTjLub4b8Il9S8S0beOfYt0TaA5qvFK+w0wA=="],
++
++    "color-convert": ["color-convert@2.0.1", "", { "dependencies": { "color-name": "~1.1.4" } }, "sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ=="],
++
++    "color-name": ["color-name@1.1.4", "", {}, "sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA=="],
++
++    "combined-stream": ["combined-stream@1.0.8", "", { "dependencies": { "delayed-stream": "~1.0.0" } }, "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg=="],
++
++    "commander": ["commander@5.1.0", "", {}, "sha512-P0CysNDQ7rtVw4QIQtm+MRxV66vKFSvlsQvGYXZWR3qFU0jlMKHZZZgw8e+8DSah4UDKMqnknRDQz+xuQXQ/Zg=="],
++
++    "compare-version": ["compare-version@0.1.2", "", {}, "sha512-pJDh5/4wrEnXX/VWRZvruAGHkzKdr46z11OlTPN+VrATlWWhSKewNCJ1futCO5C7eJB3nPMFZA1LeYtcFboZ2A=="],
++
++    "concat-map": ["concat-map@0.0.1", "", {}, "sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg=="],
++
++    "core-util-is": ["core-util-is@1.0.3", "", {}, "sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ=="],
++
++    "cross-dirname": ["cross-dirname@0.1.0", "", {}, "sha512-+R08/oI0nl3vfPcqftZRpytksBXDzOUveBq/NBVx0sUp1axwzPQrKinNx5yd5sxPu8j1wIy8AfnVQ+5eFdha6Q=="],
++
++    "cross-spawn": ["cross-spawn@7.1.2", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="],
++
++    "debug": ["debug@4.4.3", "", { "dependencies": { "ms": "^2.1.3" }, "peerDependencies": { "supports-color": "*" }, "optionalPeers": ["supports-color"] }, "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="],
++
++    "decompress-response": ["decompress-response@6.0.0", "", { "dependencies": { "mimic-response": "^3.1.0" } }, "sha512-aW35yZM6Bb/4oJlZncMH2LCoZtJXTRxES17vE3hoRiowU2kWHaJKFkSBDnDR+cm9J+9QhXmREyIfv0pji9ejCQ=="],
++
++    "defer-to-connect": ["defer-to-connect@2.0.1", "", {}, "sha512-4tvttepXG1VaYGrRibk5EwJd1t4udunSOVMdLSAL6mId1ix438oPwPZMALY41FCijukO1L0twNcGsdzS7dHgDg=="],
++
++    "define-data-property": ["define-data-property@1.1.4", "", { "dependencies": { "es-define-property": "^1.0.0", "es-errors": "^1.3.0", "gopd": "^1.0.1" } }, "sha512-rBMvIzlpA8v6E+SJZoo++HAYqsLrkg7MSfIinMPFhmkorw7X+dOXVJQs+QT69zGkzMyfDnIMN2Wid1+NbL3T+A=="],
++
++    "define-properties": ["define-properties@1.2.1", "", { "dependencies": { "define-data-property": "^1.0.1", "has-property-descriptors": "^1.0.0", "object-keys": "^1.1.1" } }, "sha512-8QmQKqEASLd5nx0U1B1okLElbUuuttJ/AnYmRXbbbGDWh6uS208EjD4Xqq/I9wK7u0v6O08XhTWnt5XtEbR6Dg=="],
++
++    "delayed-stream": ["delayed-stream@1.0.0", "", {}, "sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ=="],
++
++    "detect-node": ["detect-node@2.1.0", "", {}, "sha512-T0NIuQpnTvFDATNuHN5roPwSBG83rFsuO+MXXH9/3N1eFbn4wcPjttvjMLEPWJ0RGUYgQE7cGgS3tNxbqCGM7g=="],
++
++    "dir-compare": ["dir-compare@4.2.0", "", { "dependencies": { "minimatch": "^3.0.5", "p-limit": "^3.1.0 " } }, "sha512-2xMCmOoMrdQIPHdsTawECdNPwlVFB9zGcz3kuhmBO6U3oU+UQjsue0i8ayLKpgBcm+hcXPMVSGUN9d+pvJ6+VQ=="],
++
++    "dmg-builder": ["dmg-builder@26.18.0", "", { "dependencies": { "app-builder-lib": "26.18.0", "builder-util": "26.16.0", "fs-extra": "^10.1.0", "js-yaml": "^4.1.0" } }, "sha512-ozCGC54wi2C1RkS2v69y9lQxvoQ1Coh+iT8CmWiyY8y1ZuOKVvuNson2Hd+HEOs9+EZNNsOBbzKgQZ4SNqWd0w=="],
++
++    "dotenv": ["dotenv@16.6.1", "", {}, "sha512-uBq4egWHTcTt33a72vpSG0z3HnPuIl6NqYcTrKEg2azoEyl2hpW0zqlxysq2pK9HlDIHyHyakeYaYnSAwd8bow=="],
++
++    "dotenv-expand": ["dotenv-expand@11.0.7", "", { "dependencies": { "dotenv": "^16.4.5" } }, "sha512-zIHwmZPRshsCdpMDyVsqGmgyP0yT8GAgXUnkdAoJisxvf33k7yO6OuoKmcTGuXPWSsm8Oh88nZicRLA9Y0rUeA=="],
++
++    "dunder-proto": ["dunder-proto@1.0.1", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.1", "es-errors": "^1.3.0", "gopd": "^1.2.0" } }, "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A=="],
++
++    "duplexer2": ["duplexer2@0.1.4", "", { "dependencies": { "readable-stream": "^2.0.2" } }, "sha512-asLFVfWWtJ90ZyOUHMqk7/S2w2guQKxUI2itj3d92ADHhxUSbCMGi1f1cBcJ7xM1To+pE/Khbwo1yuNbMEPKeA=="],
++
++    "ejs": ["ejs@3.1.10", "", { "dependencies": { "jake": "^10.8.5" }, "bin": { "ejs": "bin/cli.js" } }, "sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA=="],
++
++    "electron": ["electron@45.6.1", "", { "dependencies": { "@electron-internal/extract-zip": "^1.0.1", "@electron/get": "^5.0.0", "@types/node": "^24.9.0" }, "bin": { "electron": "cli.js", "install-electron": "install.js" } }, "sha512-HgOQLBBGC7adDbgrU/d75XczdR/MFledQootE+nLeXieizOCKaY32LmSb5yzz8MD7R4ILv8FF4ygkl8YmXk8Lw=="],
++
++    "electron-builder": ["electron-builder@26.18.0", "", { "dependencies": { "app-builder-lib": "26.18.0", "builder-util": "26.16.0", "builder-util-runtime": "9.7.0", "chalk": "^4.1.2", "ci-info": "^4.2.0", "dmg-builder": "26.18.0", "fs-extra": "^10.1.0", "lazy-val": "^1.0.5", "simple-update-notifier": "2.0.0", "yargs": "^17.6.2" }, "bin": { "electron-builder": "./cli.js", "install-app-deps": "./install-app-deps.js" } }, "sha512-ASgIuQnOq4RuD8jMhS9hI0LS3EMRT1I/M5R6utqifB/BHN80IcCjBdt+DED+NmNPvmBgEtrlExXZitNdA7kXOg=="],
++
++    "electron-builder-squirrel-windows": ["electron-builder-squirrel-windows@26.18.0", "", { "dependencies": { "app-builder-lib": "26.18.0", "builder-util": "26.16.0", "electron-winstaller": "5.4.0" } }, "sha512-a2elgTipboXNIsxqS1HOmHMGp4Pd3LJgIZOdIFTOskBSawvxKyZWYWQ1d7KKA4CtINSchYCYEKzhxRqiKZev9Q=="],
++
++    "electron-publish": ["electron-publish@26.18.0", "", { "dependencies": { "@types/fs-extra": "^9.0.11", "aws4": "^1.13.2", "builder-util": "26.16.0", "builder-util-runtime": "9.7.0", "chalk": "^4.1.2", "form-data": "^4.0.5", "fs-extra": "^10.1.0", "lazy-val": "^1.0.5", "mime": "^2.5.2" } }, "sha512-MagnqaZSALSWjcdKu5HEVhYUZD/2BDL3q7XzrqWwub6gf/UfD3ItMgmthVDv9w5y9E0gH1C3JWqKaXwf6f4ROg=="],
++
++    "electron-winstaller": ["electron-winstaller@5.4.0", "", { "dependencies": { "@electron/asar": "^3.2.1", "debug": "^4.1.1", "fs-extra": "^7.0.1", "lodash": "^4.17.21", "temp": "^0.9.0" }, "optionalDependencies": { "@electron/windows-sign": "^1.1.2" }, "hasInstallScript": true }, "sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg=="],
++
++    "emoji-regex": ["emoji-regex@8.0.0", "", {}, "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="],
++
++    "end-of-stream": ["end-of-stream@1.4.5", "", { "dependencies": { "once": "^1.4.0" } }, "sha512-ooEGc6HP26xXq/N+GCGOT0JKCLDGrq2bQUZrQ7gyrJiZANJ/8YDTxTpQBXGMn+WbIQXNVpyWymm7KYVICQnyOg=="],
++
++    "env-paths": ["env-paths@3.0.0", "", {}, "sha512-dtJUTepzMW3Lm/NPxRf3wP4642UWhjL2sQxc+ym2YMj1m/H2zDNQOlezafzkHwn6sMstjHTwG6iQQsctDW/b1A=="],
++
++    "err-code": ["err-code@2.0.3", "", {}, "sha512-2bmlRpNKBxT/CRmPOlyISQpNj+qSeYvcym/uT0Jx2bMOlKLtSy1ZmLuVxSEKKyor/N5yhvp/ZiG1oE3DEYMSFA=="],
++
++    "es-define-property": ["es-define-property@1.0.1", "", {}, "sha512-e3nRfgfUZ4rNGL232gUgX06QNyyez04KdjFrF+LTRoOXmrOgFKDg4BCdsjW8EnT69eqdYGmRpJwiPVYNrCaW3g=="],
++
++    "es-errors": ["es-errors@1.3.0", "", {}, "sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw=="],
++
++    "es-object-atoms": ["es-object-atoms@1.1.2", "", { "dependencies": { "es-errors": "^1.3.0" } }, "sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw=="],
++
++    "es-set-tostringtag": ["es-set-tostringtag@2.1.0", "", { "dependencies": { "es-errors": "^1.3.0", "get-intrinsic": "^1.2.6", "has-tostringtag": "^1.0.2", "hasown": "^2.0.2" } }, "sha512-j6vWzfrGVfyXxge+O0x5sh6cvxAog0a/4Rdd2K36zCMV5eJ+/+tOAngRO8cODMNWbVRdVlmGZQL2YS3yR8bIUA=="],
++
++    "es6-error": ["es6-error@4.1.1", "", {}, "sha512-Um/+FxMr9CISWh0bi5Zv0iOD+4cFh5qLeks1qhAopKVAJw3drgKbKySikp7wGhDL0HPeaja0P5ULZrxLkniUVg=="],
++
++    "escalade": ["escalade@3.2.0", "", {}, "sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA=="],
++
++    "escape-string-regexp": ["escape-string-regexp@4.0.0", "", {}, "sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA=="],
++
++    "exponential-backoff": ["exponential-backoff@3.1.3", "", {}, "sha512-ZgEeZXj30q+I0EN+CbSSpIyPaJ5HVQD18Z1m+u1FXbAeT94mr1zw50q4q6jiiC447Nl/YTcIYSAftiGqetwXCA=="],
++
++    "fast-deep-equal": ["fast-deep-equal@3.1.3", "", {}, "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q=="],
++
++    "fast-uri": ["fast-uri@3.1.9", "", {}, "sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ=="],
++
++    "fdir": ["fdir@6.5.0", "", { "peerDependencies": { "picomatch": "^3 || ^4" }, "optionalPeers": ["picomatch"] }, "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg=="],
++
++    "filelist": ["filelist@1.0.6", "", { "dependencies": { "minimatch": "^5.0.1" } }, "sha512-5giy2PkLYY1cP39p17Ech+2xlpTRL9HLspOfEgm0L6CwBXBTgsK5ou0JtzYuepxkaQ/tvhCFIJ5uXo0OrM2DxA=="],
++
++    "form-data": ["form-data@4.0.6", "", { "dependencies": { "asynckit": "^0.4.0", "combined-stream": "^1.0.8", "es-set-tostringtag": "^2.1.0", "hasown": "^2.0.4", "mime-types": "^2.1.35" } }, "sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ=="],
++
++    "fs-extra": ["fs-extra@10.1.0", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-oRXApq54ETRj4eMiFzGnHWGy+zo5raudjuxN0b8H7s/RU2oW0Wvsx9O0ACRN/kRq9E8Vu/ReskGB5o3ji+FzHQ=="],
++
++    "fs.realpath": ["fs.realpath@1.0.0", "", {}, "sha512-OO0pH2lK6a0hZnAdau5ItzHPI6pUlvI7jMVnxUQRtw4owF2wk8lOSabtGDCTP4Ggrg2MbGnWO9X8K1t4+fGMDw=="],
++
++    "function-bind": ["function-bind@1.1.2", "", {}, "sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA=="],
++
++    "get-caller-file": ["get-caller-file@2.0.5", "", {}, "sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg=="],
++
++    "get-intrinsic": ["get-intrinsic@1.3.0", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.2", "es-define-property": "^1.0.1", "es-errors": "^1.3.0", "es-object-atoms": "^1.1.1", "function-bind": "^1.1.2", "get-proto": "^1.0.1", "gopd": "^1.2.0", "has-symbols": "^1.1.0", "hasown": "^2.0.2", "math-intrinsics": "^1.1.0" } }, "sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ=="],
++
++    "get-proto": ["get-proto@1.0.1", "", { "dependencies": { "dunder-proto": "^1.0.1", "es-object-atoms": "^1.0.0" } }, "sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g=="],
++
++    "get-stream": ["get-stream@5.2.0", "", { "dependencies": { "pump": "^3.0.0" } }, "sha512-nBF+F1rAZVCu/p7rjzgA+Yb4lfYXrpl7a6VmJrU8wF9I1CKvP/QwPNZHnOlwbTkY6dvtFIzFMSyQXbLoTQPRpA=="],
++
++    "glob": ["glob@7.2.3", "", { "dependencies": { "fs.realpath": "^1.0.0", "inflight": "^1.0.4", "inherits": "2", "minimatch": "^3.1.1", "once": "^1.3.0", "path-is-absolute": "^1.0.0" } }, "sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q=="],
++
++    "global-agent": ["global-agent@3.0.0", "", { "dependencies": { "boolean": "^3.0.1", "es6-error": "^4.1.1", "matcher": "^3.0.0", "roarr": "^2.15.3", "semver": "^7.3.2", "serialize-error": "^7.0.1" } }, "sha512-PT6XReJ+D07JvGoxQMkT6qji/jVNfX/h364XHZOWeRzy64sSFr+xJ5OX7LI3b4MPQzdL4H8Y8M0xzPpsVMwA8Q=="],
++
++    "globalthis": ["globalthis@1.0.4", "", { "dependencies": { "define-properties": "^1.2.1", "gopd": "^1.0.1" } }, "sha512-DpLKbNU4WylpxJykQujfCcwYWiV/Jhm50Goo0wrVILAv5jOr9d+H+UR3PhSCD2rCCEIg0uc+G+muBTwD54JhDQ=="],
++
++    "gopd": ["gopd@1.2.0", "", {}, "sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg=="],
++
++    "got": ["got@11.8.6", "", { "dependencies": { "@sindresorhus/is": "^4.0.0", "@szmarczak/http-timer": "^4.0.5", "@types/cacheable-request": "^6.0.1", "@types/responselike": "^1.0.0", "cacheable-lookup": "^5.0.3", "cacheable-request": "^7.0.2", "decompress-response": "^6.0.0", "http2-wrapper": "^1.0.0-beta.5.2", "lowercase-keys": "^2.0.0", "p-cancelable": "^2.0.0", "responselike": "^2.0.0" } }, "sha512-6tfZ91bOr7bOXnK7PRDCGBLa1H4U080YHNaAQ2KsMGlLEzRbk44nsZF2E1IeRc3vtJHPVbKCYgdFbaGO2ljd8g=="],
++
++    "graceful-fs": ["graceful-fs@4.2.12", "", {}, "sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw=="],
++
++    "has-flag": ["has-flag@4.0.0", "", {}, "sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ=="],
++
++    "has-property-descriptors": ["has-property-descriptors@1.0.2", "", { "dependencies": { "es-define-property": "^1.0.0" } }, "sha512-55JNKuIW+vq4Ke1BjOTjM2YctQIvCT7GFzHwmfZPGo5wnrgkid0YQtnAleFSqumZm4az3n2BS+erby5ipJdgrg=="],
++
++    "has-symbols": ["has-symbols@1.1.0", "", {}, "sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ=="],
++
++    "has-tostringtag": ["has-tostringtag@1.0.2", "", { "dependencies": { "has-symbols": "^1.0.3" } }, "sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw=="],
++
++    "hasown": ["hasown@2.0.4", "", { "dependencies": { "function-bind": "^1.1.2" } }, "sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A=="],
++
++    "hosted-git-info": ["hosted-git-info@4.1.0", "", { "dependencies": { "lru-cache": "^6.0.0" } }, "sha512-kyCuEOWjJqZuDbRHzL8V93NzQhwIB71oFWSyzVo+KPZI+pnQPPxucdkrOZvkLRnrf5URsQM+IJ09Dw29cRALIA=="],
++
++    "http-cache-semantics": ["http-cache-semantics@4.3.0", "", {}, "sha512-M5t5LlJpS1UHMjvwRQVdFHvPISGeLAxNcrWuJkeGh0KxsqCHZ1O3NXZU/8x7cD0BDcGW8kapxMKTvwlqrNkHkA=="],
++
++    "http-proxy-agent": ["http-proxy-agent@7.0.2", "", { "dependencies": { "agent-base": "^7.1.0", "debug": "^4.3.4" } }, "sha512-T1gkAiYYDWYx3V5Bmyu7HcfcvL7mUrTWiM6yOfa3PIphViJ/gFPbvidQ+veqSOHci/PxBcDabeUNCzpOODJZig=="],
++
++    "http2-wrapper": ["http2-wrapper@1.0.3", "", { "dependencies": { "quick-lru": "^5.1.1", "resolve-alpn": "^1.0.0" } }, "sha512-V+23sDMr12Wnz7iTcDeJr3O6AIxlnvT/bmaAAAP/Xda35C90p9599p0F1eHR/N1KILWSoWVAiOMFjBBXaXSMxg=="],
++
++    "https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
++
++    "inflight": ["inflight@1.0.6", "", { "dependencies": { "once": "^1.3.0", "wrappy": "1" } }, "sha512-k92I/b08q4wvFscXCLvqfsHCrjrF7yiXsQuIVvVE7N82W3+aqpzuUdBbfhWcy/FZR3/4IgflMgKLOsvPDrGCJA=="],
++
++    "inherits": ["inherits@2.0.4", "", {}, "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ=="],
++
++    "is-fullwidth-code-point": ["is-fullwidth-code-point@3.0.0", "", {}, "sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg=="],
++
++    "isarray": ["isarray@1.0.0", "", {}, "sha512-VLghIWNM6ELQzo7zwmcg0NmTVyWKYjvIeM83yjp0wRDTmUnrM678fQbcKBo6n2CJEF0szoG//ytg+TKla89ALQ=="],
++
++    "isbinaryfile": ["isbinaryfile@5.0.7", "", {}, "sha512-gnWD14Jh3FzS3CPhF0AxNOJ8CxqeblPTADzI38r0wt8ZyQl5edpy75myt08EG2oKvpyiqSqsx+Wkz9vtkbTqYQ=="],
++
++    "isexe": ["isexe@3.1.5", "", {}, "sha512-6B3tLtFqtQS4ekarvLVMZ+X+VlvQekbe4taUkf/rhVO3d/h0M2rfARm/pXLcPEsjjMsFgrFgSrhQIxcSVrBz8w=="],
++
++    "jake": ["jake@10.9.4", "", { "dependencies": { "async": "^3.2.6", "filelist": "^1.0.4", "picocolors": "^1.1.1" }, "bin": { "jake": "bin/cli.js" } }, "sha512-wpHYzhxiVQL+IV05BLE2Xn34zW1S223hvjtqk0+gsPrwd/8JNLXJgZZM/iPFsYc1xyphF+6M6EvdE5E9MBGkDA=="],
++
++    "jiti": ["jiti@2.7.0", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="],
++
++    "js-yaml": ["js-yaml@4.3.2", "", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="],
++
++    "json-buffer": ["json-buffer@3.0.1", "", {}, "sha512-4bV5BfR2mqfQTJm+V5tPPdf+ZpuhiIvTuAB5g8kcrXOZpTT/QwwVRWBywX1ozr6lEuPdbHxwaJlm9G6mI2sfSQ=="],
++
++    "json-schema-traverse": ["json-schema-traverse@1.0.0", "", {}, "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug=="],
++
++    "json-stringify-safe": ["json-stringify-safe@5.0.1", "", {}, "sha512-ZClg6AaYvamvYEE82d3Iyd3vSSIjQ+odgjaTzRuO3s7toCdFKczob2i0zCh7JE8kWn17yvAWhUVxvqGwUalsRA=="],
++
++    "json5": ["json5@2.2.3", "", { "bin": { "json5": "lib/cli.js" } }, "sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg=="],
++
++    "jsonfile": ["jsonfile@6.2.1", "", { "dependencies": { "universalify": "^2.0.0" }, "optionalDependencies": { "graceful-fs": "^4.1.6" } }, "sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q=="],
++
++    "keyv": ["keyv@4.5.4", "", { "dependencies": { "json-buffer": "3.0.1" } }, "sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw=="],
++
++    "lazy-val": ["lazy-val@1.0.5", "", {}, "sha512-0/BnGCCfyUMkBpeDgWihanIAF9JmZhHBgUhEqzvf+adhNGLoP6TaiI5oF8oyb3I45P+PcnrqihSf01M0l0G5+Q=="],
++
++    "lodash": ["lodash@4.18.1", "", {}, "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="],
++
++    "lowercase-keys": ["lowercase-keys@2.0.0", "", {}, "sha512-tqNXrS78oMOE73NMxK4EMLQsQowWf8jKooH9g7xPavRT706R6bkQJ6DY2Te7QukaZsulxa30wQ7bk0pm4XiHmA=="],
++
++    "lru-cache": ["lru-cache@6.0.0", "", { "dependencies": { "yallist": "^4.0.0" } }, "sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA=="],
++
++    "matcher": ["matcher@3.0.0", "", { "dependencies": { "escape-string-regexp": "^4.0.0" } }, "sha512-OkeDaAZ/bQCxeFAozM55PKcKU0yJMPGifLwV4Qgjitu+5MoAfSQN4lsLJeXZ1b8w0x+/Emda6MZgXS1jvsapng=="],
++
++    "math-intrinsics": ["math-intrinsics@1.1.0", "", {}, "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g=="],
++
++    "mime": ["mime@2.6.0", "", { "bin": { "mime": "cli.js" } }, "sha512-USPkMeET31rOMiarsBNIHZKLGgvKc/LrjofAnBlOttf5ajRvqiRA8QsenbcooctK6d6Ts6aqZXBA+XbkKthiQg=="],
++
++    "mime-db": ["mime-db@1.52.0", "", {}, "sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg=="],
++
++    "mime-types": ["mime-types@2.1.35", "", { "dependencies": { "mime-db": "1.52.0" } }, "sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw=="],
++
++    "mimic-response": ["mimic-response@3.1.0", "", {}, "sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ=="],
++
++    "minimatch": ["minimatch@10.2.6", "", { "dependencies": { "brace-expansion": "^5.0.8" } }, "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A=="],
++
++    "minimist": ["minimist@1.2.8", "", {}, "sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA=="],
++
++    "minipass": ["minipass@7.1.3", "", {}, "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A=="],
++
++    "minizlib": ["minizlib@3.1.0", "", { "dependencies": { "minipass": "^7.1.2" } }, "sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw=="],
++
++    "mkdirp": ["mkdirp@0.5.6", "", { "dependencies": { "minimist": "^1.2.6" }, "bin": { "mkdirp": "bin/cmd.js" } }, "sha512-FP+p8RB8OWpF3YZBCrP5gtADmtXApB5AMLn+vdyA+PyxCjrCs00mjyUozssO33cwDeT3wNGdLxJ5M//YqtHAJw=="],
++
++    "ms": ["ms@2.1.3", "", {}, "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="],
++
++    "node-abi": ["node-abi@4.43.0", "", { "dependencies": { "semver": "^7.6.3" } }, "sha512-sey5XPoGJ2VBCcwtHhvwSbMMkYvXyvZkn+FjHsoFij3bcWjJRN4+3Zt7GsZOkgZ8J0maJFCWsYtralZDJVQncg=="],
++
++    "node-api-version": ["node-api-version@0.2.1", "", { "dependencies": { "semver": "^7.3.5" } }, "sha512-2xP/IGGMmmSQpI1+O/k72jF/ykvZ89JeuKX3TLJAYPDVLUalrshrLHkeVcCCZqG/eEa635cr8IBYzgnDvM2O8Q=="],
++
++    "node-gyp": ["node-gyp@12.4.0", "", { "dependencies": { "env-paths": "^2.2.0", "exponential-backoff": "^3.1.1", "graceful-fs": "^4.2.6", "nopt": "^9.0.0", "proc-log": "^6.0.0", "semver": "^7.3.5", "tar": "^7.5.4", "tinyglobby": "^0.2.12", "undici": "^6.25.0", "which": "^6.0.0" }, "bin": { "node-gyp": "bin/node-gyp.js" } }, "sha512-OMcPNvqTCFUnNaBlmdgq+lfNqY7gTiSmNRDjY3uAXRyudeKZEZxu3CLtjMQrx4zZxCX2b/mpNqTtwuCJgXhHkw=="],
++
++    "node-int64": ["node-int64@0.4.0", "", {}, "sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw=="],
++
++    "nopt": ["nopt@9.0.0", "", { "dependencies": { "abbrev": "^4.0.0" }, "bin": { "nopt": "bin/nopt.js" } }, "sha512-Zhq3a+yFKrYwSBluL4H9XP3m3y5uvQkB/09CwDruCiRmR/UJYnn9W4R48ry0uGC70aeTPKLynBtscP9efFFcPw=="],
++
++    "normalize-url": ["normalize-url@6.1.0", "", {}, "sha512-DlL+XwOy3NxAQ8xuC0okPgK46iuVNAK01YN7RueYBqqFeGsBjV9XmCAzAdgt+667bCl5kPh9EqKKDwnaPG1I7A=="],
++
++    "object-keys": ["object-keys@1.1.1", "", {}, "sha512-NuAESUOUMrlIXOfHKzD6bpPu3tYt3xvjNdRIQ+FeT0lNb4K8WR70CaDxhuNguS2XG+GjkyMwOzsN5ZktImfhLA=="],
++
++    "once": ["once@1.4.0", "", { "dependencies": { "wrappy": "1" } }, "sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w=="],
++
++    "p-cancelable": ["p-cancelable@2.1.1", "", {}, "sha512-BZOr3nRQHOntUjTrH8+Lh54smKHoHyur8We1V8DSMVrl5A2malOOwuJRnKRDjSnkoeBh4at6BwEnb5I7Jl31wg=="],
++
++    "p-limit": ["p-limit@3.1.0", "", { "dependencies": { "yocto-queue": "^0.1.0" } }, "sha512-TYOanM3wGwNGsZN2cVTYPArw454xnXj5qmWF1bEoAc4+cU/ol7GVh7odevjp1FNHduHc3KZMcFduxU5Xc6uJRQ=="],
++
++    "path-is-absolute": ["path-is-absolute@1.0.1", "", {}, "sha512-AVbw3UJ2e9bq64vSaS9Am0fje1Pa8pbGqTTsmXfaIiMpnr5DlDhfJOuLj9Sf95ZPVDAUerDfEk88MPmPe7UCQg=="],
++
++    "path-key": ["path-key@3.1.1", "", {}, "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q=="],
++
++    "pe-library": ["pe-library@0.4.1", "", {}, "sha512-eRWB5LBz7PpDu4PUlwT0PhnQfTQJlDDdPa35urV4Osrm0t0AqQFGn+UIkU3klZvwJ8KPO3VbBFsXquA6p6kqZw=="],
++
++    "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
++
++    "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
++
++    "pkijs": ["pkijs@3.4.3", "", { "dependencies": { "@noble/hashes": "1.8.0", "asn1js": "^3.0.6", "bytestreamjs": "^2.0.1", "pvtsutils": "^1.3.6", "pvutils": "^1.1.3", "tslib": "^2.8.1" } }, "sha512-V9kOzaItwDgqlryhXysQsAXUEKi5O7kqWUaP3dXI7MLvkPqWWMb4wVb1QAtmEDCKI+XIAINsZoNKMFF7sZb1eg=="],
++
++    "plist": ["plist@3.1.0", "", { "dependencies": { "@xmldom/xmldom": "^0.8.8", "base64-js": "^1.5.1", "xmlbuilder": "^15.1.1" } }, "sha512-uysumyrvkUX0rX/dEVqt8gC3sTBzd4zoWfLeS29nb53imdaXVvLINYXTI2GNqzaMuvacNx4uJQ8+b3zXR0pkgQ=="],
++
++    "postject": ["postject@1.0.0-alpha.6", "", { "dependencies": { "commander": "^9.4.0" }, "bin": { "postject": "dist/cli.js" } }, "sha512-b9Eb8h2eVqNE8edvKdwqkrY6O7kAwmI8kcnBv1NScolYJbo59XUF0noFq+lxbC1yN20bmC0WBEbDC5H/7ASb0A=="],
++
++    "proc-log": ["proc-log@6.1.0", "", {}, "sha512-iG+GYldRf2BQ0UDUAd6JQ/RwzaQy6mXmsk/IzlYyal4A4SNFw54MeH4/tLkF4I5WoWG9SQwuqWzS99jaFQHBuQ=="],
++
++    "process-nextick-args": ["process-nextick-args@2.0.1", "", {}, "sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag=="],
++
++    "progress": ["progress@2.0.3", "", {}, "sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA=="],
++
++    "promise-retry": ["promise-retry@2.0.1", "", { "dependencies": { "err-code": "^2.0.2", "retry": "^0.12.0" } }, "sha512-y+WKFlBR8BGXnsNlIHFGPZmyDf3DFMoLhaflAnyZgV6rG6xu+JwesTo2Q9R6XwYmtmwAFCkAk3e35jEdoeh/3g=="],
++
++    "proper-lockfile": ["proper-lockfile@4.1.2", "", { "dependencies": { "graceful-fs": "^4.2.4", "retry": "^0.12.0", "signal-exit": "^3.0.2" } }, "sha512-TjNPblN4BwAWMXU8s9AEz4JmQxnD1NNL7bNOY/AKUzyamc379FWASUhc/K1pL2noVb+XmZKLL68cjzLsiOAMaA=="],
++
++    "pump": ["pump@3.0.4", "", { "dependencies": { "end-of-stream": "^1.1.0", "once": "^1.3.1" } }, "sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA=="],
++
++    "pvtsutils": ["pvtsutils@1.3.6", "", { "dependencies": { "tslib": "^2.8.1" } }, "sha512-PLgQXQ6H2FWCaeRak8vvk1GW462lMxB5s3Jm673N82zI4vqtVUPuZdffdZbPDFRoU8kAhItWFtPCWiPpp4/EDg=="],
++
++    "pvutils": ["pvutils@1.2.0", "", {}, "sha512-BbubeCEyTuQjVMakvJQ/Sxbc93F2pwmbsxONT/ZRrwU7Ua38d8unYTwXpTVLAKJ4BDuH9IGztCjQcd/N/39Dvg=="],
++
++    "quick-lru": ["quick-lru@5.1.1", "", {}, "sha512-WuyALRjWPDGtt/wzJiadO5AXY+8hZ80hVpe6MyivgraREW751X3SbhRvG3eLKOYN+8VEvqLcf3wdnt44Z4S4SA=="],
++
++    "read-binary-file-arch": ["read-binary-file-arch@1.0.6", "", { "dependencies": { "debug": "^4.3.4" }, "bin": { "read-binary-file-arch": "cli.js" } }, "sha512-BNg9EN3DD3GsDXX7Aa8O4p92sryjkmzYYgmgTAc6CA4uGLEDzFfxOxugu21akOxpcXHiEgsYkC6nPsQvLLLmEg=="],
++
++    "readable-stream": ["readable-stream@2.3.8", "", { "dependencies": { "core-util-is": "~1.0.0", "inherits": "~2.0.3", "isarray": "~1.0.0", "process-nextick-args": "~2.0.0", "safe-buffer": "~5.1.1", "string_decoder": "~1.1.1", "util-deprecate": "~1.0.1" } }, "sha512-8p0AUk4XODgIewSi0l8Epjs+EVnWiK7NoDIEGU0HhE7+ZyY8D1IMY7odu5lRrFXGg71L15KG8QrPmum45RTtdA=="],
++
++    "require-directory": ["require-directory@2.1.1", "", {}, "sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q=="],
++
++    "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
++
++    "resedit": ["resedit@1.7.2", "", { "dependencies": { "pe-library": "^0.4.1" } }, "sha512-vHjcY2MlAITJhC0eRD/Vv8Vlgmu9Sd3LX9zZvtGzU5ZImdTN3+d6e/4mnTyV8vEbyf1sgNIrWxhWlrys52OkEA=="],
++
++    "resolve-alpn": ["resolve-alpn@1.2.1", "", {}, "sha512-0a1F4l73/ZFZOakJnQ3FvkJ2+gSTQWz/r2KE5OdDY0TxPm5h4GkqkWWfM47T7HsbnOtcJVEF4epCVy6u7Q3K+g=="],
++
++    "responselike": ["responselike@2.0.1", "", { "dependencies": { "lowercase-keys": "^2.0.0" } }, "sha512-4gl03wn3hj1HP3yzgdI7d3lCkF95F21Pz4BPGvKHinyQzALR5CapwC8yIi0Rh58DEMQ/SguC03wFj2k0M/mHhw=="],
++
++    "retry": ["retry@0.12.0", "", {}, "sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow=="],
++
++    "rimraf": ["rimraf@2.6.3", "", { "dependencies": { "glob": "^7.1.3" }, "bin": { "rimraf": "./bin.js" } }, "sha512-mwqeW5XsA2qAejG46gYdENaxXjx9onRNCfn7L0duuP4hCuTIi/QO7PDK07KJfp1d+izWPrzEJDcSqBa0OZQriA=="],
++
++    "roarr": ["roarr@2.15.4", "", { "dependencies": { "boolean": "^3.0.1", "detect-node": "^2.0.4", "globalthis": "^1.0.1", "json-stringify-safe": "^5.0.1", "semver-compare": "^1.0.0", "sprintf-js": "^1.1.2" } }, "sha512-CHhPh+UNHD2GTXNYhPWLnU8ONHdI+5DI+4EYIAOaiD63rHeYlZvyh8P+in5999TTSFgUYuKUAjzRI4mdh/p+2A=="],
++
++    "safe-buffer": ["safe-buffer@5.1.2", "", {}, "sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g=="],
++
++    "sanitize-filename": ["sanitize-filename@1.6.5", "", { "dependencies": { "truncate-utf8-bytes": "^1.0.0" } }, "sha512-+dVApt46/oAFWRP0KBSnYNLRw1peY7o/b12tmpllPNFpjfwkPuZut1+DiKaD9zYx5r2SHwc+XMLSBaDiyUJw3g=="],
++
++    "sax": ["sax@1.6.1", "", {}, "sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q=="],
++
++    "semver": ["semver@7.7.4", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA=="],
++
++    "semver-compare": ["semver-compare@1.0.0", "", {}, "sha512-YM3/ITh2MJ5MtzaM429anh+x2jiLVjqILF4m4oyQB18W7Ggea7BfqdH/wGMK7dDiMghv/6WG7znWMwUDzJiXow=="],
++
++    "serialize-error": ["serialize-error@7.0.1", "", { "dependencies": { "type-fest": "^0.13.1" } }, "sha512-8I8TjW5KMOKsZQTvoxjuSIa7foAwPWGOts+6o7sgjz41/qMD9VQHEDxi6PBvK2l0MXUmqZyNpUK+T2tQaaElvw=="],
++
++    "shebang-command": ["shebang-command@2.0.0", "", { "dependencies": { "shebang-regex": "^3.0.0" } }, "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA=="],
++
++    "shebang-regex": ["shebang-regex@3.0.0", "", {}, "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A=="],
++
++    "signal-exit": ["signal-exit@3.0.7", "", {}, "sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ=="],
++
++    "simple-update-notifier": ["simple-update-notifier@2.0.0", "", { "dependencies": { "semver": "^7.5.3" } }, "sha512-a2B9Y0KlNXl9u/vsW6sTIu9vGEpfKu2wRV6l1H3XEas/0gUIzGzBoP/IouTcUQbm9JWZLH3COxyn03TYlFax6w=="],
++
++    "source-map": ["source-map@0.6.1", "", {}, "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="],
++
++    "source-map-support": ["source-map-support@0.5.21", "", { "dependencies": { "buffer-from": "^1.0.0", "source-map": "^0.6.0" } }, "sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w=="],
++
++    "sprintf-js": ["sprintf-js@1.1.3", "", {}, "sha512-Oo+0REFV59/rz3gfJNKQiBlwfHaSESl1pcGyABQsnnIfWOFt6JNj5gCog2U6MLZ//IGYD+nA8nI+mTShREReaA=="],
++
++    "stat-mode": ["stat-mode@1.0.0", "", {}, "sha512-jH9EhtKIjuXZ2cWxmXS8ZP80XyC3iasQxMDV8jzhNJpfDb7VbQLVW4Wvsxz9QZvzV+G4YoSfBUVKDOyxLzi/sg=="],
++
++    "string-width": ["string-width@4.2.3", "", { "dependencies": { "emoji-regex": "^8.0.0", "is-fullwidth-code-point": "^3.0.0", "strip-ansi": "^6.0.1" } }, "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g=="],
++
++    "string_decoder": ["string_decoder@1.1.1", "", { "dependencies": { "safe-buffer": "~5.1.0" } }, "sha512-n/ShnvDi6FHbbVfviro+WojiFzv+s8MPMHBczVePfUpDJLwoLT0ht1l4YwBCbi8pJAveEEdnkHyPyTP/mzRfwg=="],
++
++    "strip-ansi": ["strip-ansi@6.0.1", "", { "dependencies": { "ansi-regex": "^5.0.1" } }, "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="],
++
++    "sumchecker": ["sumchecker@3.0.1", "", { "dependencies": { "debug": "^4.1.0" } }, "sha512-MvjXzkz/BOfyVDkG0oFOtBxHX2u3gKbMHIF/dXblZsgD3BWOFLmHovIpZY7BykJdAjcqRCBi1WYBNdEC9yI7vg=="],
++
++    "supports-color": ["supports-color@7.2.0", "", { "dependencies": { "has-flag": "^4.0.0" } }, "sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw=="],
++
++    "tar": ["tar@7.5.24", "", { "dependencies": { "@isaacs/fs-minipass": "^4.0.0", "chownr": "^3.0.0", "minipass": "^7.1.2", "minizlib": "^3.1.0", "yallist": "^5.0.0" } }, "sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w=="],
++
++    "temp": ["temp@0.9.4", "", { "dependencies": { "mkdirp": "^0.5.1", "rimraf": "~2.6.2" } }, "sha512-yYrrsWnrXMcdsnu/7YMYAofM1ktpL5By7vZhf15CrXijWWrEYZks5AXBudalfSWJLlnen/QUJUB5aoB0kqZUGA=="],
++
++    "temp-file": ["temp-file@3.4.0", "", { "dependencies": { "async-exit-hook": "^2.0.1", "fs-extra": "^10.0.0" } }, "sha512-C5tjlC/HCtVUOi3KWVokd4vHVViOmGjtLwIh4MuzPo/nMYTV/p1urt3RnMz2IWXDdKEGJH3k5+KPxtqRsUYGtg=="],
++
++    "tiny-async-pool": ["tiny-async-pool@1.3.0", "", { "dependencies": { "semver": "^5.5.0" } }, "sha512-01EAw5EDrcVrdgyCLgoSPvqznC0sVxDSVeiOz09FUpjh71G79VCqneOr+xvt7T1r76CF6ZZfPjHorN2+d+3mqA=="],
++
++    "tinyglobby": ["tinyglobby@0.2.17", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.4" } }, "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g=="],
++
++    "tmp": ["tmp@0.2.7", "", {}, "sha512-e0votIpp4Uo2AJYSzVHV6xCcawuiez3DzqDAbrTc3YxBkplN6e+dM13ZeIcZnDg/QpSuU2zfZ3rzwY8ukEnaXw=="],
++
++    "tmp-promise": ["tmp-promise@3.0.3", "", { "dependencies": { "tmp": "^0.2.0" } }, "sha512-RwM7MoPojPxsOBYnyd2hy0bxtIlVrihNs9pj5SUvY8Zz1sQcQG2tG1hSr8PDxfgEB8RNKDhqbIlroIarSNDNsQ=="],
++
++    "truncate-utf8-bytes": ["truncate-utf8-bytes@1.0.2", "", { "dependencies": { "utf8-byte-length": "^1.0.1" } }, "sha512-95Pu1QXQvruGEhv62XCMO3Mm90GscOCClvrIUwCM0PYOXK3kaF3l3sIHxx71ThJfcbM2O5Au6SO3AWCSEfW4mQ=="],
++
++    "tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
++
++    "type-fest": ["type-fest@0.13.1", "", {}, "sha512-34R7HTnG0XIJcBSn5XhDd7nNFPRcXYRZrBB2O2jdKqYODldSzBAqzsWoZYYvduky73toYS/ESqxPvkDf/F0XMg=="],
++
++    "undici": ["undici@7.30.5", "", {}, "sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA=="],
++
++    "undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
++
++    "universalify": ["universalify@2.0.1", "", {}, "sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw=="],
++
++    "unzipper": ["unzipper@0.12.5", "", { "dependencies": { "bluebird": "~3.7.2", "duplexer2": "~0.1.4", "fs-extra": "11.3.1", "graceful-fs": "^4.2.2", "node-int64": "^0.4.0" } }, "sha512-tXYOi9R57Uj/2Z25SOs5RRSzq886MBQj2gY8dPL+xl/kv6s6SvByoKfAtvfVeEuhntWDgjd2o9p2lb4TVPAz0A=="],
++
++    "utf8-byte-length": ["utf8-byte-length@1.0.5", "", {}, "sha512-Xn0w3MtiQ6zoz2vFyUVruaCL53O/DwUvkEeOvj+uulMm0BkUGYWmBYVyElqZaSLhY6ZD0ulfU3aBra2aVT4xfA=="],
++
++    "util-deprecate": ["util-deprecate@1.0.2", "", {}, "sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw=="],
++
++    "webcrypto-core": ["webcrypto-core@1.9.2", "", { "dependencies": { "@peculiar/asn1-schema": "^2.7.0", "@peculiar/json-schema": "^1.1.12", "@peculiar/utils": "^2.0.2", "asn1js": "^3.0.10", "tslib": "^2.8.1" } }, "sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q=="],
++
++    "which": ["which@5.0.0", "", { "dependencies": { "isexe": "^3.1.1" }, "bin": { "node-which": "bin/which.js" } }, "sha512-JEdGzHwwkrbWoGOlIHqQ5gtprKGOenpDHpxE9zVR1bWbOtYRyPPHMe9FaP6x61CmNaTThSkb0DAJte5jD+DmzQ=="],
++
++    "wrap-ansi": ["wrap-ansi@7.0.0", "", { "dependencies": { "ansi-styles": "^4.0.0", "string-width": "^4.1.0", "strip-ansi": "^6.0.0" } }, "sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q=="],
++
++    "wrappy": ["wrappy@1.0.2", "", {}, "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ=="],
++
++    "xmlbuilder": ["xmlbuilder@15.1.1", "", {}, "sha512-yMqGBqtXyeN1e3TGYvgNgDVZ3j84W4cwkOXQswghol6APgZWaff9lnbvN7MHYJOiXsvGPXtjTYJEiC9J2wv9Eg=="],
++
++    "y18n": ["y18n@5.0.8", "", {}, "sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA=="],
++
++    "yallist": ["yallist@5.0.0", "", {}, "sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw=="],
++
++    "yargs": ["yargs@17.7.3", "", { "dependencies": { "cliui": "^8.0.1", "escalade": "^3.1.1", "get-caller-file": "^2.0.5", "require-directory": "^2.1.1", "string-width": "^4.2.3", "y18n": "^5.0.5", "yargs-parser": "^21.1.1" } }, "sha512-GZtjxm/J/4TSxuL3FNYjCmLktBTnIw/rVmKSIyKeYAZpmJB2ig9VauCC5xsa82GNKVKDAqpOn3KVzNt0zmrU0g=="],
++
++    "yargs-parser": ["yargs-parser@21.1.1", "", {}, "sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw=="],
++
++    "yocto-queue": ["yocto-queue@0.1.0", "", {}, "sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q=="],
++
++    "@electron/asar/minimatch": ["minimatch@3.1.5", "", { "dependencies": { "brace-expansion": "^1.1.7" } }, "sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w=="],
++
++    "@electron/fuses/fs-extra": ["fs-extra@9.1.0", "", { "dependencies": { "at-least-node": "^1.0.0", "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-hcg3ZmepS30/7BSFqRvoo3DOMQu7IjqxO5nCDt+zM9XWjb33Wg7ziNT+Qvqbuc3+gWpzO02JubVyk2G4Zvo1OQ=="],
++
++    "@electron/notarize/fs-extra": ["fs-extra@9.1.0", "", { "dependencies": { "at-least-node": "^1.0.0", "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-hcg3ZmepS30/7BSFqRvoo3DOMQu7IjqxO5nCDt+zM9XWjb33Wg7ziNT+Qvqbuc3+gWpzO02JubVyk2G4Zvo1OQ=="],
++
++    "@electron/osx-sign/isbinaryfile": ["isbinaryfile@4.0.10", "", {}, "sha512-iHrqe5shvBUcFbmZq9zOQHBoeOhZJu6RQGrDpBgenUm/Am+F3JM2MgQj+rK3Z601fzrL5gLZWtAPH2OBaSVcyw=="],
++
++    "@electron/universal/fs-extra": ["fs-extra@11.3.1", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-eXvGGwZ5CL17ZSwHWd3bbgk7UUpF6IFHtP57NYYakPvHOs8GDgDe5KJI36jIJzDkJ6eJjuzRA8eBQb6SkKue0g=="],
++
++    "@electron/universal/minimatch": ["minimatch@9.0.9", "", { "dependencies": { "brace-expansion": "^2.0.2" } }, "sha512-OBwBN9AL4dqmETlpS2zasx+vTeWclWzkblfZk7KTA5j3jeOONz/tRCnZomUyvNg83wL5Zv9Ss6HMJXAgL8R2Yg=="],
++
++    "@electron/windows-sign/fs-extra": ["fs-extra@11.3.1", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-eXvGGwZ5CL17ZSwHWd3bbgk7UUpF6IFHtP57NYYakPvHOs8GDgDe5KJI36jIJzDkJ6eJjuzRA8eBQb6SkKue0g=="],
++
++    "@malept/flatpak-bundler/fs-extra": ["fs-extra@9.1.0", "", { "dependencies": { "at-least-node": "^1.0.0", "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-hcg3ZmepS30/7BSFqRvoo3DOMQu7IjqxO5nCDt+zM9XWjb33Wg7ziNT+Qvqbuc3+gWpzO02JubVyk2G4Zvo1OQ=="],
++
++    "app-builder-lib/@electron/get": ["@electron/get@3.1.0", "", { "dependencies": { "debug": "^4.1.1", "env-paths": "^2.2.0", "fs-extra": "^8.1.0", "got": "^11.8.5", "progress": "^2.0.3", "semver": "^6.2.0", "sumchecker": "^3.0.1" }, "optionalDependencies": { "global-agent": "^3.0.0" } }, "sha512-F+nKc0xW+kVbBRhFzaMgPy3KwmuNTYX1fx6+FxxoSnNgwYX6LD7AKBTWkU0MQ6IBoe7dz069CNkR673sPAgkCQ=="],
++
++    "clone-response/mimic-response": ["mimic-response@1.0.1", "", {}, "sha512-j5EctnkH7amfV/q5Hgmoal1g2QHFJRraOtmx0JpIqkxhBhI/lJSl1nMpQ45hVarwNETOoWEimndZ4QK0RHxuxQ=="],
++
++    "cross-spawn/which": ["which@2.0.2", "", { "dependencies": { "isexe": "^2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
++
++    "dir-compare/minimatch": ["minimatch@3.1.5", "", { "dependencies": { "brace-expansion": "^1.1.7" } }, "sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w=="],
++
++    "electron-winstaller/fs-extra": ["fs-extra@7.0.1", "", { "dependencies": { "graceful-fs": "^4.1.2", "jsonfile": "^4.0.0", "universalify": "^0.1.0" } }, "sha512-YJDaCJZEnBmcbw13fvdAM9AwNOJwOzrE4pqMqBq5nFiEqXUqHwlK4B+3pUw6JNvfSPtX05xFHtYy/1ni01eGCw=="],
++
++    "filelist/minimatch": ["minimatch@5.1.9", "", { "dependencies": { "brace-expansion": "^2.0.1" } }, "sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw=="],
++
++    "glob/minimatch": ["minimatch@3.1.5", "", { "dependencies": { "brace-expansion": "^1.1.7" } }, "sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w=="],
++
++    "lru-cache/yallist": ["yallist@4.0.0", "", {}, "sha512-3wdGidZyq5PB084XLES5TpOSRA3wjXAlIWMhum2kRcv/41Sn2emQ0dycQW4uZXLejwKvg6EsvbdlVL+FYEct7A=="],
++
++    "node-gyp/env-paths": ["env-paths@2.2.1", "", {}, "sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A=="],
++
++    "node-gyp/undici": ["undici@6.29.2", "", {}, "sha512-C+UmjyhIX6k9Mtr3VtxoPU6FmxV44MSEX/y/TSJG67OkAAYdrCUyBf9V9WGGejinKm/x3vj9CYCTmF5NV0cq2w=="],
++
++    "node-gyp/which": ["which@6.0.1", "", { "dependencies": { "isexe": "^4.0.0" }, "bin": { "node-which": "bin/which.js" } }, "sha512-oGLe46MIrCRqX7ytPUf66EAYvdeMIZYn3WaocqqKZAxrBpkqHfL/qvTyJ/bTk5+AqHCjXmrv3CEWgy368zhRUg=="],
++
++    "postject/commander": ["commander@9.5.0", "", {}, "sha512-KRs7WVDKg86PWiuAqhDrAQnTXZKraVcCc6vFdL14qrZ/DcWwuRo7VoiYXalXO7S5GKpqYiVEwCbgFDfxNHKJBQ=="],
++
++    "tiny-async-pool/semver": ["semver@5.7.3", "", { "bin": { "semver": "bin/semver" } }, "sha512-kM18BPOqTi0+TB68703/GJRpAML5Me+IDQsR1J26YB3EFKKNEyHIVZuWDX7+WKQB3tHwDwgk24BfhdpWUbytvQ=="],
++
++    "unzipper/fs-extra": ["fs-extra@11.3.1", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^6.0.1", "universalify": "^2.0.0" } }, "sha512-eXvGGwZ5CL17ZSwHWd3bbgk7UUpF6IFHtP57NYYakPvHOs8GDgDe5KJI36jIJzDkJ6eJjuzRA8eBQb6SkKue0g=="],
++
++    "@electron/asar/minimatch/brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
++
++    "@electron/universal/minimatch/brace-expansion": ["brace-expansion@2.1.8", "", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig=="],
++
++    "app-builder-lib/@electron/get/env-paths": ["env-paths@2.2.1", "", {}, "sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A=="],
++
++    "app-builder-lib/@electron/get/fs-extra": ["fs-extra@8.1.0", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^4.0.0", "universalify": "^0.1.0" } }, "sha512-yhlQgA6mnOJUKOsRUFsgJdQCvkKhcz8tlZG5HBQfReYZy46OwLcY+Zia0mtdHsOo9y/hP+CxMN0TU9QxoOtG4g=="],
++
++    "app-builder-lib/@electron/get/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
++
++    "cross-spawn/which/isexe": ["isexe@2.0.0", "", {}, "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw=="],
++
++    "dir-compare/minimatch/brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
++
++    "electron-winstaller/fs-extra/jsonfile": ["jsonfile@4.0.0", "", { "optionalDependencies": { "graceful-fs": "^4.1.6" } }, "sha512-m6F1R3z8jjlf2imQHS2Qez5sjKWQzbuuhuJ/FKYFRZvPE3PuHcSMVZzfsLhGVOkfd20obL5SWEBew5ShlquNxg=="],
++
++    "electron-winstaller/fs-extra/universalify": ["universalify@0.1.2", "", {}, "sha512-rBJeI5CXAlmy1pV+617WB9J63U6XcazHHF2f2dbJix4XzpUF0RS3Zbj0FGIOCAva5P/d/GBOYaACQ1w+0azUkg=="],
++
++    "filelist/minimatch/brace-expansion": ["brace-expansion@2.1.8", "", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig=="],
++
++    "glob/minimatch/brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
++
++    "node-gyp/which/isexe": ["isexe@4.0.0", "", {}, "sha512-FFUtZMpoZ8RqHS3XeXEmHWLA4thH+ZxCv2lOiPIn1Xc7CxrqhWzNSDzD+/chS/zbYezmiwWLdQC09JdQKmthOw=="],
++
++    "@electron/asar/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
++
++    "@electron/universal/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
++
++    "app-builder-lib/@electron/get/fs-extra/jsonfile": ["jsonfile@4.0.0", "", { "optionalDependencies": { "graceful-fs": "^4.1.6" } }, "sha512-m6F1R3z8jjlf2imQHS2Qez5sjKWQzbuuhuJ/FKYFRZvPE3PuHcSMVZzfsLhGVOkfd20obL5SWEBew5ShlquNxg=="],
++
++    "app-builder-lib/@electron/get/fs-extra/universalify": ["universalify@0.1.2", "", {}, "sha512-rBJeI5CXAlmy1pV+617WB9J63U6XcazHHF2f2dbJix4XzpUF0RS3Zbj0FGIOCAva5P/d/GBOYaACQ1w+0azUkg=="],
++
++    "dir-compare/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
++
++    "filelist/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
++
++    "glob/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
++  }
++}
+diff --git a/desktop/icon.png b/desktop/icon.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..caccc4e0a5fd36958fb44a45cf3da70fd751a7d0
+GIT binary patch
+literal 36984
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/desktop/main.cjs b/desktop/main.cjs
+new file mode 100644
+index 0000000..08b2cc4
+--- /dev/null
++++ b/desktop/main.cjs
+@@ -0,0 +1,139 @@
++const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron')
++const { spawn } = require('node:child_process')
++const readline = require('node:readline')
++const path = require('node:path')
++const fs = require('node:fs')
++
++let win = null
++let station = null // the running show, if any
++let authorizing = null
++
++const settingsPath = () => path.join(app.getPath('userData'), 'settings.json')
++
++function loadFolder() {
++  try { return JSON.parse(fs.readFileSync(settingsPath(), 'utf8')).folder ?? null } catch { return null }
++}
++
++function saveFolder(folder) {
++  fs.mkdirSync(path.dirname(settingsPath()), { recursive: true })
++  fs.writeFileSync(settingsPath(), JSON.stringify({ folder }))
++}
++
++function emit(message) {
++  if (win && !win.isDestroyed()) win.webContents.send('station', message)
++}
++
++/** Starts the engine inside the station folder, so .env and relative tool paths resolve there. */
++function engine(mode, onMessage) {
++  const [cmd, args] = app.isPackaged
++    ? [path.join(process.resourcesPath, 'radio-engine'), [mode]]
++    : ['bun', [path.join(__dirname, '..', 'src', 'headless.ts'), mode]]
++  const child = spawn(cmd, args, { cwd: loadFolder(), stdio: ['pipe', 'pipe', 'pipe'] })
++  readline.createInterface({ input: child.stdout }).on('line', line => {
++    try { onMessage(JSON.parse(line)) } catch { /* not a protocol line */ }
++  })
++  readline.createInterface({ input: child.stderr }).on('line', text => onMessage({ type: 'log', level: 'error', text }))
++  child.stdin.on('error', () => {})
++  child.on('error', err => onMessage({ type: 'fatal', text: `Could not start the engine: ${err.message}` }))
++  return child
++}
++
++function info() {
++  const folder = loadFolder()
++  if (!folder || !fs.existsSync(folder)) return Promise.resolve({ folder: null, running: false })
++  return new Promise(resolve => {
++    let result = { problems: ['The engine did not respond.'] }
++    const child = engine('info', message => {
++      if (message.type === 'info') result = message
++      if (message.type === 'fatal') result = { problems: [message.text] }
++    })
++    child.on('close', () => resolve({ ...result, folder, running: station !== null }))
++  })
++}
++
++ipcMain.handle('info', info)
++
++ipcMain.handle('chooseFolder', async () => {
++  if (station) return
++  const result = await dialog.showOpenDialog(win, {
++    title: 'Choose the folder with your show.yaml and .env',
++    properties: ['openDirectory', 'showHiddenFiles'],
++  })
++  if (!result.canceled) saveFolder(result.filePaths[0])
++})
++
++ipcMain.handle('editShow', () => {
++  const folder = loadFolder()
++  if (folder) return shell.openPath(path.join(folder, 'show.yaml'))
++})
++
++ipcMain.handle('connectSpotify', () => {
++  if (authorizing) return
++  return new Promise(resolve => {
++    authorizing = engine('auth', message => {
++      if (message.type === 'fatal') emit(message)
++    })
++    authorizing.on('close', () => { authorizing = null; resolve() })
++  })
++})
++
++ipcMain.handle('start', () => {
++  if (station || !loadFolder()) return
++  const child = engine('run', emit)
++  station = child
++  child.on('close', () => {
++    if (station === child) station = null
++    emit({ type: 'stopped' })
++  })
++})
++
++ipcMain.on('command', (_event, command) => {
++  station?.stdin.write(JSON.stringify(command) + '\n')
++})
++
++/** Asks the show to sign off, and forces it after 20 seconds. */
++function stopStation() {
++  const child = station
++  if (!child) return Promise.resolve()
++  return new Promise(resolve => {
++    const force = setTimeout(() => child.kill('SIGKILL'), 20_000)
++    child.on('close', () => { clearTimeout(force); resolve() })
++    child.stdin.write(JSON.stringify({ name: 'stop' }) + '\n')
++  })
++}
++
++function createWindow() {
++  win = new BrowserWindow({
++    width: 400,
++    height: 720,
++    minWidth: 340,
++    minHeight: 560,
++    backgroundColor: '#22252a',
++    icon: path.join(__dirname, 'icon.png'),
++    title: 'AI Radio',
++    webPreferences: { preload: path.join(__dirname, 'preload.cjs') },
++  })
++  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
++  win.loadFile(path.join(__dirname, 'ui', 'index.html'))
++
++  // Closing the window signs off first, so the music doesn't keep playing
++  let closing = false
++  win.on('close', event => {
++    if (!station || closing) return
++    event.preventDefault()
++    closing = true
++    emit({ type: 'closing' })
++    stopStation().then(() => win.destroy())
++  })
++}
++
++if (!app.requestSingleInstanceLock()) {
++  app.quit()
++} else {
++  app.on('second-instance', () => { win?.restore(); win?.focus() })
++  app.whenReady().then(() => {
++    Menu.setApplicationMenu(null)
++    createWindow()
++  })
++  app.on('window-all-closed', () => app.quit())
++}
+diff --git a/desktop/package.json b/desktop/package.json
+new file mode 100644
+index 0000000..a92e42f
+--- /dev/null
++++ b/desktop/package.json
+@@ -0,0 +1,31 @@
++{
++  "name": "ai-radio-desktop",
++  "productName": "AI Radio",
++  "version": "0.1.0",
++  "private": true,
++  "description": "Compact desktop app for AI Radio Station",
++  "author": "chihuahua011",
++  "license": "MIT",
++  "main": "main.cjs",
++  "scripts": {
++    "start": "electron .",
++    "build:engine": "bun build --compile ../src/headless.ts --outfile build/radio-engine",
++    "dist": "bun run build:engine && electron-builder --linux AppImage"
++  },
++  "dependencies": {
++    "@fontsource/overpass": "^5.0.0"
++  },
++  "devDependencies": {
++    "electron": "^45.0.0",
++    "electron-builder": "^26.0.0"
++  },
++  "trustedDependencies": ["electron"],
++  "build": {
++    "appId": "local.ai-radio",
++    "publish": null,
++    "files": ["main.cjs", "preload.cjs", "ui/**", "icon.png"],
++    "extraResources": [{ "from": "build/radio-engine", "to": "radio-engine" }],
++    "directories": { "output": "dist" },
++    "linux": { "icon": "icon.png", "category": "AudioVideo", "artifactName": "AI-Radio.AppImage" }
++  }
++}
+diff --git a/desktop/preload.cjs b/desktop/preload.cjs
+new file mode 100644
+index 0000000..a027e0d
+--- /dev/null
++++ b/desktop/preload.cjs
+@@ -0,0 +1,11 @@
++const { contextBridge, ipcRenderer } = require('electron')
++
++contextBridge.exposeInMainWorld('radio', {
++  info: () => ipcRenderer.invoke('info'),
++  chooseFolder: () => ipcRenderer.invoke('chooseFolder'),
++  editShow: () => ipcRenderer.invoke('editShow'),
++  connectSpotify: () => ipcRenderer.invoke('connectSpotify'),
++  start: () => ipcRenderer.invoke('start'),
++  command: (name, id) => ipcRenderer.send('command', { name, id }),
++  onMessage: handler => ipcRenderer.on('station', (_event, message) => handler(message)),
++})
+diff --git a/desktop/ui/app.js b/desktop/ui/app.js
+new file mode 100644
+index 0000000..42f7e82
+--- /dev/null
++++ b/desktop/ui/app.js
+@@ -0,0 +1,174 @@
++const $ = id => document.getElementById(id)
++const bridge = window.radio
++
++let info = {}
++let state = 'off' // off | starting | live | closing
++let paused = false
++let speaking = false
++let position = 0
++let duration = 0
++let tickedAt = Date.now()
++let activeSource = null
++
++const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
++
++function el(tag, text, className) {
++  const node = document.createElement(tag)
++  if (text) node.textContent = text
++  if (className) node.className = className
++  return node
++}
++
++function log(text, level = 'dim', host) {
++  const list = $('log')
++  const follow = list.scrollHeight - list.scrollTop - list.clientHeight < 40
++  const item = el('li', '', host ? 'spoken' : level)
++  if (host) item.append(el('b', host))
++  item.append(text)
++  list.append(item)
++  while (list.children.length > 200) list.firstChild.remove()
++  if (follow) list.scrollTop = list.scrollHeight
++}
++
++function sign(title, artist, image) {
++  $('title').textContent = title
++  $('artist').textContent = artist
++  $('art').hidden = !image
++  if (image) $('art').src = image
++}
++
++function render() {
++  const live = state === 'live'
++  const on = state !== 'off'
++  $('status').textContent = { off: 'Off air', starting: 'Warming up', live: paused ? 'Paused' : 'On air', closing: 'Signing off' }[state]
++  $('status').classList.toggle('live', live && !paused)
++  $('power').hidden = !on
++  $('power').textContent = 'End show'
++  $('power').disabled = state === 'closing'
++  $('live').hidden = !on
++  $('setup').hidden = on
++  $('pause').textContent = paused ? 'Resume' : 'Pause'
++  for (const b of document.querySelectorAll('[data-command]')) b.disabled = !live || speaking
++  for (const b of document.querySelectorAll('.list button')) {
++    b.disabled = !live || speaking
++    b.classList.toggle('active', b.dataset.id === activeSource)
++  }
++  $('folder').disabled = on
++}
++
++function fillLists() {
++  const grouped = info.groups?.length > 0
++  $('musicTab').textContent = grouped ? 'Genre blocks' : 'Playlists'
++  const button = (label, detail, command, id) => {
++    const b = el('button')
++    b.append(el('span', label), el('small', detail))
++    b.dataset.id = `${command}:${id}`
++    b.onclick = () => {
++      bridge.command(command, id)
++      if (command !== 'segment') { activeSource = b.dataset.id; render() }
++    }
++    return b
++  }
++  const sources = grouped ? info.groups : info.playlists ?? []
++  $('music').replaceChildren(...sources.map(s => button(s.name || s.id, '', grouped ? 'group' : 'playlist', s.id)))
++  $('segments').replaceChildren(...(info.segments ?? []).map(s =>
++    button(s.id.replaceAll('_', ' '), s.host, 'segment', s.id)))
++}
++
++async function refresh() {
++  info = await bridge.info()
++  if (info.running) return
++  const problems = info.folder ? info.problems ?? [] : ['Choose the folder that holds your show.yaml and .env files.']
++  $('showName').textContent = info.show?.name ?? 'AI Radio'
++  sign(info.show?.name ?? 'AI Radio', info.show ? `Hosted by ${info.show.host}` : 'Set up your station')
++  $('problems').replaceChildren(...problems.map(p => el('li', p)))
++  $('connect').hidden = !(info.folder && info.needsAuth)
++  $('start').disabled = problems.length > 0 || info.needsAuth !== false
++  $('folder').textContent = info.folder ? 'Change station folder' : 'Choose station folder'
++  $('edit').disabled = !info.folder
++  fillLists()
++  render()
++}
++
++function goOffAir() {
++  state = 'off'
++  paused = speaking = false
++  position = duration = 0
++  activeSource = null
++  $('next').hidden = $('mic').hidden = true
++  refresh()
++}
++
++bridge.onMessage(m => {
++  switch (m.type) {
++    case 'ready': state = 'live'; break
++    case 'track':
++      state = 'live'
++      paused = false
++      position = 0
++      duration = m.track.duration_ms
++      tickedAt = Date.now()
++      sign(m.track.name, m.track.artists.join(', '), m.track.image)
++      $('next').hidden = !m.next
++      if (m.next) $('next').textContent = `Next: ${m.next.name} by ${m.next.artist}`
++      break
++    case 'progress': position = m.positionMs; duration = m.durationMs; tickedAt = Date.now(); break
++    case 'pause': paused = true; break
++    case 'resume': paused = false; tickedAt = Date.now(); break
++    case 'group': activeSource = `group:${m.id}`; break
++    case 'segment:start':
++      speaking = true
++      $('mic').hidden = false
++      $('mic').textContent = `${m.host} is getting ready`
++      break
++    case 'segment:done':
++      speaking = true
++      $('mic').hidden = false
++      $('mic').textContent = `${m.host} is on the mic`
++      log(m.text, 'segment', m.host)
++      break
++    case 'segment:end': speaking = false; $('mic').hidden = true; break
++    case 'log':
++      if (m.text) log(m.text, m.level)
++      // A segment that failed to generate never sends segment:end
++      if (m.level === 'error') { speaking = false; $('mic').hidden = true }
++      break
++    case 'fatal': log(m.text, 'error'); break
++    case 'closing': state = 'closing'; break
++    case 'stopped': log('The show has ended.'); goOffAir(); return
++  }
++  render()
++})
++
++setInterval(() => {
++  const now = Date.now()
++  if (state === 'live' && !paused && !speaking) position = Math.min(duration, position + now - tickedAt)
++  tickedAt = now
++  $('progress').value = duration ? position / duration : 0
++  $('elapsed').textContent = clock(position)
++  $('length').textContent = clock(duration)
++}, 500)
++
++$('start').onclick = () => { state = 'starting'; render(); bridge.start() }
++$('power').onclick = () => { state = 'closing'; render(); bridge.command('stop') }
++$('connect').onclick = async () => {
++  $('connect').disabled = true
++  $('connect').textContent = 'Finish signing in in your browser'
++  await bridge.connectSpotify()
++  $('connect').disabled = false
++  $('connect').textContent = 'Connect Spotify'
++  refresh()
++}
++$('folder').onclick = async () => { await bridge.chooseFolder(); refresh() }
++$('edit').onclick = () => bridge.editShow()
++for (const b of document.querySelectorAll('[data-command]')) b.onclick = () => bridge.command(b.dataset.command)
++for (const tab of document.querySelectorAll('[role="tab"]')) {
++  tab.onclick = () => {
++    for (const other of document.querySelectorAll('[role="tab"]')) {
++      other.setAttribute('aria-selected', String(other === tab))
++      $(other.dataset.tab).hidden = other !== tab
++    }
++  }
++}
++window.addEventListener('focus', () => { if (state === 'off') refresh() })
++refresh()
+diff --git a/desktop/ui/index.html b/desktop/ui/index.html
+new file mode 100644
+index 0000000..9e74ab2
+--- /dev/null
++++ b/desktop/ui/index.html
+@@ -0,0 +1,63 @@
++<!doctype html>
++<html lang="en">
++<head>
++  <meta charset="utf-8">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; font-src 'self'">
++  <title>AI Radio</title>
++  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/400.css">
++  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/600.css">
++  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/800.css">
++  <link rel="stylesheet" href="style.css">
++</head>
++<body>
++  <header>
++    <h1 id="showName">AI Radio</h1>
++    <span id="status" class="status">Off air</span>
++    <button id="power" class="power" hidden></button>
++  </header>
++
++  <section class="sign" aria-live="polite">
++    <img id="art" alt="" hidden>
++    <div class="sign-text">
++      <p id="title" class="title"></p>
++      <p id="artist" class="artist"></p>
++    </div>
++  </section>
++  <p id="next" class="exit" hidden></p>
++  <p id="mic" class="mic" hidden></p>
++
++  <div id="live">
++    <progress id="progress" max="1" value="0" aria-label="Song progress"></progress>
++    <div class="times"><span id="elapsed">0:00</span><span id="length">0:00</span></div>
++    <div class="transport">
++      <button data-command="restart" title="Start this song again">Restart</button>
++      <button data-command="togglePause" id="pause" class="primary">Pause</button>
++      <button data-command="skip" title="Next song, no host break">Skip</button>
++      <button data-command="advance" title="Next song with a host break">DJ break</button>
++    </div>
++  </div>
++
++  <div id="setup" class="setup" hidden>
++    <ul id="problems"></ul>
++    <button id="connect" hidden>Connect Spotify</button>
++    <button id="start" class="primary">Start the show</button>
++  </div>
++
++  <nav role="tablist">
++    <button role="tab" data-tab="log" aria-selected="true">On air log</button>
++    <button role="tab" data-tab="music" aria-selected="false" id="musicTab">Playlists</button>
++    <button role="tab" data-tab="segments" aria-selected="false">Segments</button>
++  </nav>
++  <main>
++    <ol id="log" class="panel"></ol>
++    <div id="music" class="panel list" hidden></div>
++    <div id="segments" class="panel list" hidden></div>
++  </main>
++
++  <footer>
++    <button id="folder">Change station folder</button>
++    <button id="edit">Edit show.yaml</button>
++  </footer>
++  <script src="app.js"></script>
++</body>
++</html>
+diff --git a/desktop/ui/style.css b/desktop/ui/style.css
+new file mode 100644
+index 0000000..4362b02
+--- /dev/null
++++ b/desktop/ui/style.css
+@@ -0,0 +1,94 @@
++/* A night-time cab: asphalt, one green guide sign, amber only when the mic is live.
++   Overpass descends from US highway signage lettering. */
++:root {
++  --asphalt: #22252a;
++  --shoulder: #2d3137;
++  --paint: #f1f3f0;
++  --faded: #a3abb3;
++  --sign: #00664a;
++  --amber: #ffb81c;
++  color-scheme: dark;
++}
++* { box-sizing: border-box; margin: 0; padding: 0; }
++[hidden] { display: none !important; }
++body {
++  height: 100vh; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 8px;
++  background: var(--asphalt); color: var(--paint);
++  font: 400 14px/1.4 Overpass, system-ui, sans-serif; overflow: hidden;
++}
++button {
++  font: 600 13px Overpass, system-ui, sans-serif; color: var(--paint); background: var(--shoulder);
++  border: 0; border-radius: 6px; padding: 8px 10px; cursor: pointer;
++}
++button:hover:not(:disabled) { filter: brightness(1.2); }
++button:disabled { opacity: .4; cursor: default; }
++button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
++button.primary { background: var(--paint); color: var(--asphalt); }
++
++header { display: flex; align-items: center; gap: 10px; }
++h1 { font-size: 19px; font-weight: 800; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
++.status { color: var(--faded); font-size: 13px; }
++.status.live { color: var(--amber); font-weight: 600; }
++.power { padding: 5px 10px; }
++
++.sign {
++  display: flex; align-items: center; gap: 14px; min-height: 124px; padding: 15px;
++  background: var(--sign); border-radius: 12px;
++  outline: 2px solid var(--paint); outline-offset: -6px;
++}
++.sign img { width: 92px; height: 92px; border-radius: 4px; object-fit: cover; flex: none; margin-left: 2px; }
++.sign-text { min-width: 0; padding: 0 4px; }
++.title {
++  font-size: 22px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere;
++  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
++}
++.artist { margin-top: 5px; font-size: 15px; }
++
++/* The next song hangs under the sign like an exit tab */
++.exit {
++  align-self: flex-end; max-width: 88%; margin: -10px 14px 0 0; padding: 5px 12px;
++  background: var(--sign); border-radius: 0 0 8px 8px; font-size: 12.5px;
++  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
++}
++.mic { background: var(--amber); color: var(--asphalt); font-weight: 800; border-radius: 6px; padding: 6px 10px; }
++
++/* Progress is the lane marking: dashed road, solid amber behind you */
++progress { appearance: none; display: block; width: 100%; height: 5px; border: 0; }
++progress::-webkit-progress-bar {
++  background: repeating-linear-gradient(90deg, #6b727a 0 14px, transparent 14px 24px);
++}
++progress::-webkit-progress-value { background: var(--amber); }
++.times { display: flex; justify-content: space-between; margin: 4px 0 8px; color: var(--faded); font-size: 12px; font-variant-numeric: tabular-nums; }
++.transport { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 6px; }
++
++.setup { display: flex; flex-direction: column; gap: 8px; }
++.setup ul { list-style: none; color: var(--amber); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
++.setup button { padding: 11px; font-size: 15px; }
++
++nav { display: flex; gap: 16px; border-bottom: 1px solid #454a52; }
++nav button { background: none; border-radius: 0; padding: 6px 0; color: var(--faded); border-bottom: 2px solid transparent; }
++nav button[aria-selected="true"] { color: var(--paint); border-bottom-color: var(--paint); }
++
++main { flex: 1; min-height: 0; }
++.panel { height: 100%; overflow-y: auto; }
++#log { list-style: none; user-select: text; }
++#log li { padding: 3px 0; color: var(--faded); font-size: 12.5px; overflow-wrap: anywhere; }
++#log li.spoken { color: var(--paint); font-size: 14px; padding: 7px 0; }
++#log li.spoken b { display: block; color: var(--amber); font-size: 12.5px; }
++#log li.warn, #log li.error { color: var(--amber); }
++#log:empty::after { content: "What your host says will show up here."; color: var(--faded); }
++
++.list { display: flex; flex-direction: column; gap: 6px; }
++.list button { text-align: left; flex: none; display: flex; justify-content: space-between; gap: 8px; }
++.list small { color: var(--faded); font-weight: 400; }
++.list button.active { box-shadow: inset 3px 0 0 var(--amber); }
++
++footer { display: flex; justify-content: space-between; }
++footer button { background: none; color: var(--faded); font-weight: 400; padding: 4px 0; }
++
++/* Short windows: shrink the sign so the log keeps some room */
++@media (max-height: 640px) {
++  .sign { min-height: 96px; }
++  .sign img { width: 66px; height: 66px; }
++  .title { font-size: 18px; -webkit-line-clamp: 2; }
++}
+diff --git a/src/headless.ts b/src/headless.ts
+new file mode 100644
+index 0000000..6dae405
+--- /dev/null
++++ b/src/headless.ts
+@@ -0,0 +1,140 @@
++/**
++ * Runs the station without the terminal UI, for the desktop app.
++ * Events go out on stdout and commands come in on stdin, one JSON object per line.
++ *
++ *   headless.ts info|run|auth [show.yaml]
++ */
++import { createInterface } from 'node:readline'
++import { existsSync } from 'node:fs'
++import { format } from 'node:util'
++import { loadConfig } from './config.js'
++import type { ShowConfig } from './config.js'
++import { runOAuthFlow, tokensExist, getValidToken } from './auth/spotify.js'
++import { RadioStation } from './radio.js'
++import { checkAudioPlayer } from './audio.js'
++import { LibrespotDevice } from './connect/librespot.js'
++
++const send = (type: string, data: object = {}) => {
++  process.stdout.write(JSON.stringify({ type, ...data }) + '\n')
++}
++
++// The engine and its clients print with console.*; turn that into log events
++const forward = (level: string) => (...args: unknown[]) => {
++  // eslint-disable-next-line no-control-regex
++  send('log', { level, text: format(...args).replace(/\x1b\[[0-9;]*m/g, '').trim() })
++}
++console.log = forward('dim')
++console.warn = forward('warn')
++console.error = forward('error')
++
++const mode = process.argv[2] ?? 'info'
++const configPath = process.argv[3] ?? 'show.yaml'
++
++async function inspect(): Promise<{ config: ShowConfig | null; problems: string[]; needsAuth: boolean }> {
++  const problems: string[] = []
++  let config: ShowConfig | null = null
++
++  if (!existsSync(configPath)) problems.push(`There is no ${configPath} in this folder.`)
++  else {
++    try { config = loadConfig(configPath) } catch (err) { problems.push((err as Error).message) }
++  }
++
++  const keys = ['SPOTIFY_CLIENT_ID', 'ELEVENLABS_API_KEY']
++  if (config) {
++    const provider = config.ai.provider
++    keys.push(provider === 'google' ? 'GOOGLE_GENERATIVE_AI_API_KEY' : `${provider.toUpperCase()}_API_KEY`)
++  }
++  for (const key of keys) {
++    if (!process.env[key]) problems.push(`${key} is missing from the .env file.`)
++  }
++
++  if (!(await checkAudioPlayer())) problems.push('Install mpg123 or ffmpeg so the host can be heard.')
++  if (config?.show.connect_device_name && !(await LibrespotDevice.isAvailable())) {
++    problems.push('Install librespot, or remove connect_device_name from show.yaml.')
++  }
++
++  return { config, problems, needsAuth: !(await tokensExist()) }
++}
++
++async function main(): Promise<void> {
++  const { config, problems, needsAuth } = await inspect()
++
++  if (mode === 'info') {
++    send('info', {
++      problems,
++      needsAuth,
++      show: config ? { name: config.show.name, host: config.show.host } : null,
++      playlists: config?.spotify.groups?.length ? [] : config?.spotify.playlists ?? [],
++      groups: config?.spotify.groups?.map(g => ({ id: g.id, name: g.name })) ?? [],
++      segments: config?.segments.map(s => ({ id: s.id, trigger: s.trigger, host: s.host ?? config.show.host })) ?? [],
++    })
++    return
++  }
++
++  const clientId = process.env.SPOTIFY_CLIENT_ID
++  if (mode === 'auth') {
++    if (!clientId) throw new Error('SPOTIFY_CLIENT_ID is missing from the .env file.')
++    await runOAuthFlow(clientId)
++    send('authorized')
++    return
++  }
++
++  if (!config || problems.length > 0 || !clientId) throw new Error(problems.join(' '))
++  if (needsAuth) throw new Error('Connect Spotify before starting the show.')
++  await getValidToken(clientId)
++
++  const radio = new RadioStation(config, clientId, process.env.ELEVENLABS_API_KEY!)
++  const hostOf = (id: string) => config.segments.find(s => s.id === id)?.host ?? config.show.host
++
++  radio.on('log', entry => send('log', entry))
++  radio.on('ready', () => send('ready'))
++  radio.on('track', ({ track, next }) => send('track', { track, next }))
++  radio.on('progress', progress => send('progress', progress))
++  radio.on('pause', () => send('pause'))
++  radio.on('resume', () => send('resume'))
++  radio.on('group', group => send('group', group))
++  radio.on('segment:start', ({ id }) => send('segment:start', { id, host: hostOf(id) }))
++  radio.on('segment:done', ({ id, text }) => send('segment:done', { id, text, host: hostOf(id) }))
++  radio.on('segment:end', ({ id }) => send('segment:end', { id }))
++
++  let stopping = false
++  const shutdown = async () => {
++    if (stopping) return
++    stopping = true
++    await radio.stop().catch(() => {})
++    process.exit(0)
++  }
++
++  const commands: Record<string, (id: string) => Promise<void>> = {
++    togglePause: () => radio.togglePause(),
++    skip: () => radio.skip(),
++    advance: () => radio.advance(),
++    restart: () => radio.restartCurrentTrack(),
++    playlist: id => radio.jumpToPlaylist(id),
++    group: id => radio.jumpToGroup(id),
++    segment: id => radio.runSegment(id),
++    stop: shutdown,
++  }
++
++  const input = createInterface({ input: process.stdin })
++  input.on('line', line => {
++    try {
++      const { name, id } = JSON.parse(line) as { name: string; id?: string }
++      commands[name]?.(id ?? '').catch(err => send('log', { level: 'error', text: (err as Error).message }))
++    } catch {
++      // Ignore malformed input
++    }
++  })
++  input.on('close', shutdown) // the app went away: don't keep playing unattended
++  process.on('SIGTERM', shutdown)
++  process.on('SIGINT', shutdown)
++
++  await radio.start()
++}
++
++main()
++  .then(() => { if (mode !== 'run') process.exit(0) })
++  .catch(err => {
++    send('fatal', { text: (err as Error).message })
++    process.exit(1)
++  })
+diff --git a/src/radio.ts b/src/radio.ts
+index 76c5709..e5758da 100644
+--- a/src/radio.ts
++++ b/src/radio.ts
+@@ -21,6 +21,7 @@ export interface RadioEventMap {
+   track: [{ track: Track; next: Track | null }]
+   pause: []
+   resume: []
++  progress: [{ positionMs: number; durationMs: number }]
+   'segment:start': [{ id: string }]
+   'segment:done': [{ id: string; text: string; preGenerated: boolean }]
+   'segment:end': [{ id: string }]
+@@ -389,7 +390,7 @@ export class RadioStation extends EventEmitter {
+       } else {
+         await this.spotify.pause(this.targetDeviceId)
+         await this.executeSegment(segment)
+-        await this.spotify.resume(this.targetDeviceId)
++        if (!this.isUserPaused) await this.spotify.resume(this.targetDeviceId)
+       }
+     } catch (err) {
+       this.log('error', `Segment run failed: ${(err as Error).message}`)
+@@ -804,6 +805,10 @@ export class RadioStation extends EventEmitter {
+ 
+         if (state === null) return // API error — can't determine state, skip cycle
+ 
++        if (state.item) {
++          this.emit('progress', { positionMs: state.progress_ms ?? 0, durationMs: state.item.duration_ms })
++        }
++
+         if (!state.is_playing) {
+           if (this.isUserPaused) return // expected — user paused
+ 
+@@ -839,6 +844,7 @@ export class RadioStation extends EventEmitter {
+               this.lastKnownIsPlaying = false
+               if (this.trackEndTimer) { clearTimeout(this.trackEndTimer); this.trackEndTimer = null }
+               if (this.preGenTimer) { clearTimeout(this.preGenTimer); this.preGenTimer = null }
++              this.emit('pause')
+             }
+           }
+           return
+@@ -1066,7 +1072,7 @@ interface SpotifyItem {
+   uri: string
+   name: string
+   artists: Array<{ name: string }>
+-  album: { name: string }
++  album: { name: string; images?: Array<{ url: string }> }
+   duration_ms: number
+ }
+ 
+@@ -1079,6 +1085,7 @@ function mapStateItem(item: SpotifyItem): Track {
+     artists: item.artists.map(a => a.name),
+     album: item.album.name,
+     duration_ms: item.duration_ms,
++    image: item.album.images?.[0]?.url,
+   }
+ }
+ 

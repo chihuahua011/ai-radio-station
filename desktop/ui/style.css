@@ -1,0 +1,94 @@
+/* A night-time cab: asphalt, one green guide sign, amber only when the mic is live.
+   Overpass descends from US highway signage lettering. */
+:root {
+  --asphalt: #22252a;
+  --shoulder: #2d3137;
+  --paint: #f1f3f0;
+  --faded: #a3abb3;
+  --sign: #00664a;
+  --amber: #ffb81c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body {
+  height: 100vh; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 8px;
+  background: var(--asphalt); color: var(--paint);
+  font: 400 14px/1.4 Overpass, system-ui, sans-serif; overflow: hidden;
+}
+button {
+  font: 600 13px Overpass, system-ui, sans-serif; color: var(--paint); background: var(--shoulder);
+  border: 0; border-radius: 6px; padding: 8px 10px; cursor: pointer;
+}
+button:hover:not(:disabled) { filter: brightness(1.2); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+button.primary { background: var(--paint); color: var(--asphalt); }
+
+header { display: flex; align-items: center; gap: 10px; }
+h1 { font-size: 19px; font-weight: 800; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.status { color: var(--faded); font-size: 13px; }
+.status.live { color: var(--amber); font-weight: 600; }
+.power { padding: 5px 10px; }
+
+.sign {
+  display: flex; align-items: center; gap: 14px; min-height: 124px; padding: 15px;
+  background: var(--sign); border-radius: 12px;
+  outline: 2px solid var(--paint); outline-offset: -6px;
+}
+.sign img { width: 92px; height: 92px; border-radius: 4px; object-fit: cover; flex: none; margin-left: 2px; }
+.sign-text { min-width: 0; padding: 0 4px; }
+.title {
+  font-size: 22px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.artist { margin-top: 5px; font-size: 15px; }
+
+/* The next song hangs under the sign like an exit tab */
+.exit {
+  align-self: flex-end; max-width: 88%; margin: -10px 14px 0 0; padding: 5px 12px;
+  background: var(--sign); border-radius: 0 0 8px 8px; font-size: 12.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mic { background: var(--amber); color: var(--asphalt); font-weight: 800; border-radius: 6px; padding: 6px 10px; }
+
+/* Progress is the lane marking: dashed road, solid amber behind you */
+progress { appearance: none; display: block; width: 100%; height: 5px; border: 0; }
+progress::-webkit-progress-bar {
+  background: repeating-linear-gradient(90deg, #6b727a 0 14px, transparent 14px 24px);
+}
+progress::-webkit-progress-value { background: var(--amber); }
+.times { display: flex; justify-content: space-between; margin: 4px 0 8px; color: var(--faded); font-size: 12px; font-variant-numeric: tabular-nums; }
+.transport { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 6px; }
+
+.setup { display: flex; flex-direction: column; gap: 8px; }
+.setup ul { list-style: none; color: var(--amber); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.setup button { padding: 11px; font-size: 15px; }
+
+nav { display: flex; gap: 16px; border-bottom: 1px solid #454a52; }
+nav button { background: none; border-radius: 0; padding: 6px 0; color: var(--faded); border-bottom: 2px solid transparent; }
+nav button[aria-selected="true"] { color: var(--paint); border-bottom-color: var(--paint); }
+
+main { flex: 1; min-height: 0; }
+.panel { height: 100%; overflow-y: auto; }
+#log { list-style: none; user-select: text; }
+#log li { padding: 3px 0; color: var(--faded); font-size: 12.5px; overflow-wrap: anywhere; }
+#log li.spoken { color: var(--paint); font-size: 14px; padding: 7px 0; }
+#log li.spoken b { display: block; color: var(--amber); font-size: 12.5px; }
+#log li.warn, #log li.error { color: var(--amber); }
+#log:empty::after { content: "What your host says will show up here."; color: var(--faded); }
+
+.list { display: flex; flex-direction: column; gap: 6px; }
+.list button { text-align: left; flex: none; display: flex; justify-content: space-between; gap: 8px; }
+.list small { color: var(--faded); font-weight: 400; }
+.list button.active { box-shadow: inset 3px 0 0 var(--amber); }
+
+footer { display: flex; justify-content: space-between; }
+footer button { background: none; color: var(--faded); font-weight: 400; padding: 4px 0; }
+
+/* Short windows: shrink the sign so the log keeps some room */
+@media (max-height: 640px) {
+  .sign { min-height: 96px; }
+  .sign img { width: 66px; height: 66px; }
+  .title { font-size: 18px; -webkit-line-clamp: 2; }
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; style-src 'self'; font-src 'self'">
+  <title>AI Radio</title>
+  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/400.css">
+  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/600.css">
+  <link rel="stylesheet" href="../node_modules/@fontsource/overpass/800.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1 id="showName">AI Radio</h1>
+    <span id="status" class="status">Off air</span>
+    <button id="power" class="power" hidden></button>
+  </header>
+
+  <section class="sign" aria-live="polite">
+    <img id="art" alt="" hidden>
+    <div class="sign-text">
+      <p id="title" class="title"></p>
+      <p id="artist" class="artist"></p>
+    </div>
+  </section>
+  <p id="next" class="exit" hidden></p>
+  <p id="mic" class="mic" hidden></p>
+
+  <div id="live">
+    <progress id="progress" max="1" value="0" aria-label="Song progress"></progress>
+    <div class="times"><span id="elapsed">0:00</span><span id="length">0:00</span></div>
+    <div class="transport">
+      <button data-command="restart" title="Start this song again">Restart</button>
+      <button data-command="togglePause" id="pause" class="primary">Pause</button>
+      <button data-command="skip" title="Next song, no host break">Skip</button>
+      <button data-command="advance" title="Next song with a host break">DJ break</button>
+    </div>
+  </div>
+
+  <div id="setup" class="setup" hidden>
+    <ul id="problems"></ul>
+    <button id="connect" hidden>Connect Spotify</button>
+    <button id="start" class="primary">Start the show</button>
+  </div>
+
+  <nav role="tablist">
+    <button role="tab" data-tab="log" aria-selected="true">On air log</button>
+    <button role="tab" data-tab="music" aria-selected="false" id="musicTab">Playlists</button>
+    <button role="tab" data-tab="segments" aria-selected="false">Segments</button>
+  </nav>
+  <main>
+    <ol id="log" class="panel"></ol>
+    <div id="music" class="panel list" hidden></div>
+    <div id="segments" class="panel list" hidden></div>
+  </main>
+
+  <footer>
+    <button id="folder">Change station folder</button>
+    <button id="edit">Edit show.yaml</button>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
